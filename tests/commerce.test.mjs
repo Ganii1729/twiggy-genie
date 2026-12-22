@@ -166,6 +166,7 @@ test('chat edits, preview invalidation, auto reorder protection and usual', asyn
   assert.equal(c.kind, 'preview')
   assert(c.cart.items[0].spice_level < a.cart.items[0].spice_level)
   assert.equal(c.cart.items[0].quantity, 2)
+  assert.match(c.cart.items[0].name, /paneer/i)
   const newer = await chat(t, 'yes', a.preview.confirmation_id)
   assert.equal(newer.kind, 'preview')
   assert.equal((await chat(t, 'yes', newer.preview.confirmation_id)).kind, 'placed')
@@ -231,4 +232,138 @@ test('Explore groups matching names, preserves variant and restaurant pricing, a
   const rows = [regular, other, combo]
   assert.deepEqual(groupOffers(rows, []), [[other, regular], [combo]])
   assert.deepEqual(groupOffers(rows, [regular]), [[regular, other], [combo]])
+})
+
+test('a preference alone does not buy a meal or silently disappear on the next turn', async () => {
+  const t = await fresh(veg)
+  for (const message of ['Something nice', 'No peanuts']) {
+    const reply = await chat(t, message)
+    assert.equal(reply.kind, 'clarify')
+    assert.equal(reply.text.split('?').length, 2)
+    assert.equal(reply.cart.total, 0)
+  }
+  assert.equal((await chat(t, 'Order lemon rice')).kind, 'refuse')
+  assert.equal((await add(t, 'D0010', 1, 400)).code, 'PREFERENCE')
+  assert.equal((await chat(t, 'Order idli')).kind, 'preview')
+})
+
+test('a newly mentioned allergen blocks edits, previews and stale approvals until the conflict is removed', async () => {
+  const t = await fresh(veg)
+  const original = await chat(t, 'Order lemon rice')
+  const change = await chat(t, 'make it two, no peanuts')
+  assert.equal(change.kind, 'refuse')
+  assert.equal(change.cart.items[0].quantity, 1)
+  assert.equal((await request('/api/orders/preview', t, {}, 'POST', 400)).code, 'PREFERENCE')
+  await place(t, original.preview, 409)
+  assert.equal((await chat(t, 'show my cart')).kind, 'refuse')
+  assert.equal((await chat(t, 'remove lemon rice')).cart.total, 0)
+  assert.equal((await request('/api/orders', t)).length, 0)
+})
+
+test('edited budget and deadline are enforced on the whole basket', async () => {
+  const t = await fresh(veg)
+  const first = await chat(t, 'order a dosa')
+  const edit = await chat(t, 'Make it two under ₹300')
+  assert.equal(edit.kind, 'budget')
+  assert.deepEqual(edit.cart.items, first.cart.items)
+  assert.equal((await chat(t, 'make it two in 5 minutes')).kind, 'budget')
+  assert.equal((await chat(t, 'review my cart')).kind, 'refuse')
+  assert.equal((await request('/api/orders', t)).length, 0)
+})
+
+test('ordered suggestion points at the exact displayed item and cannot be chosen twice', async () => {
+  const t = await fresh(veg)
+  const s = await chat(t, 'Show me some dosa options under ₹400')
+  assert.equal(s.kind, 'options')
+  assert(s.options.length >= 2)
+  assert.equal(s.cart.items.length, 0)
+  const pick = await chat(t, 'the second one')
+  assert.equal(pick.cart.items[0].id, s.options[1].id)
+  assert.equal(pick.kind, 'preview')
+  assert.equal((await chat(t, 'the second one')).kind, 'clarify')
+  assert.equal((await request('/api/orders', t)).length, 0)
+})
+
+test('feedback preserves quantity, respects the request and never submits an order', async () => {
+  for (const feedback of ['Cheaper', 'Faster', 'Less spicy', 'Another dish']) {
+    const t = await fresh(veg)
+    await add(t, 'D0001', 2)
+    const initial = await chat(t, 'Review my cart')
+    const a = initial.cart.items[0]
+    const result = await chat(t, feedback)
+    const b = result.cart.items[0]
+    assert.equal(result.kind, 'preview')
+    assert.equal(b.quantity, a.quantity)
+    if (feedback === 'Cheaper') assert(b.price < a.price)
+    if (feedback === 'Faster') assert(b.eta_minutes < a.eta_minutes)
+    if (feedback === 'Less spicy') assert(b.spice_level < a.spice_level)
+    if (feedback === 'Another dish') {
+      assert.notEqual(b.name.split(' (')[0], a.name)
+      assert.notEqual(b.cuisine, 'Desserts')
+    }
+    assert.notEqual(result.preview.confirmation_id, initial.preview.confirmation_id)
+    assert.equal((await request('/api/orders', t)).length, 0)
+  }
+})
+
+test('no accidental removal or cancellation of a different order', async () => {
+  const t = await fresh(veg)
+  const old = await chat(t, 'order a dosa')
+  const keep = await chat(t, 'remove chicken')
+  assert.deepEqual(keep.cart.items, old.cart.items)
+  const placed = await place(t, await preview(t))
+  await chat(t, 'cancel order TG-1111111111111111')
+  await chat(t, 'do not cancel my order')
+  assert.notEqual((await request('/api/orders/' + placed.order_id, t)).status, 'CANCELLED')
+})
+
+test('usual rechecks a new allergy before adding any item', async () => {
+  const t = await fresh(veg)
+  await add(t, 'D0001')
+  await add(t, 'D0010')
+  await place(t, await preview(t))
+  const response = await chat(t, 'my usual without groundnuts')
+  assert.equal(response.kind, 'refuse')
+  assert.deepEqual(response.cart.items, [])
+})
+
+test('comma-separated exclusions and an unverified ingredient fail safely', async () => {
+  const t = await fresh(veg)
+  const a = await chat(t, 'Order paneer butter masala, no peanuts, dairy and soy')
+  assert.equal(a.kind, 'refuse')
+  assert.equal(a.cart.items.length, 0)
+  const b = await chat(t, 'A sesame-free dosa')
+  assert.equal(b.kind, 'refuse')
+  assert.equal(b.cart.items.length, 0)
+})
+
+test('restrictions before the swap target still apply to its replacement', async () => {
+  const t = await fresh(veg)
+  const initial = await chat(t, 'Order a dosa')
+  assert.equal(initial.kind, 'preview')
+  const result = await chat(t, 'No peanuts, swap the dosa for lemon rice')
+  assert.equal(result.kind, 'refuse')
+  assert.deepEqual(result.cart, initial.cart)
+  assert.equal((await request('/api/orders', t)).length, 0)
+})
+
+test('tree nut free and nut free keep distinct sets of exclusions', async () => {
+  const { extract, normalize } = await import('../src/language.ts')
+  const avoid = (text) => extract(normalize(text), profile(veg)).f.exclude_allergens.sort()
+  assert.deepEqual(avoid('Tree nut-free dosa'), ['tree_nut'])
+  assert.deepEqual(avoid('nut-free dosa'), ['peanut', 'tree_nut'])
+})
+
+test('a milder dosa stays a dosa without dropping allergies or the price limit', async () => {
+  const t = await fresh({ ...veg, budget: 500 })
+  const first = await chat(t, 'Order a spicy dosa under ₹300, no peanuts')
+  const second = await chat(t, 'Less spicy')
+  assert.equal(second.kind, 'preview')
+  const d = second.cart.items[0]
+  assert.match(d.name, /dosa/i)
+  assert(d.spice_level < first.cart.items[0].spice_level)
+  assert(!d.allergens.includes('peanut'))
+  assert(second.cart.total <= 300)
+  assert.match(second.text, /Spice level changed/)
+  assert.equal((await request('/api/orders', t)).length, 0)
 })

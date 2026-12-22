@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   basket,
+  checkRequest,
   insist,
   profile,
   type Basket,
@@ -22,7 +23,7 @@ export type State = {
   profile: Profile
   cart: Line[]
   quote: Quote | null
-  context: Filters
+  context: Filters & { suggestions?: { ids: string[]; quantity: number } }
 }
 export type Env = { DB: D1Database }
 export type Row = {
@@ -205,7 +206,7 @@ export async function lookup(db: D1Database, u: State, id: string, cancel = fals
 export async function preview(db: D1Database, u: State, source: Quote['source'], step: 1 | 2 = 1) {
   const cart = basket(u.profile, u.cart)
   insist(cart.items.length, 'EMPTY', 'Your cart is empty.')
-  insist(!cart.over_budget, 'BUDGET', 'Cart exceeds your saved budget.')
+  checkRequest(cart, u.profile, u.context)
   const quote = {
     confirmation_id: random(),
     expires_at: Date.now() + 180000,
@@ -230,6 +231,7 @@ export async function checkout(db: D1Database, u: State, id: string, source: Quo
     'TOTAL',
     'The price changed. Review the cart again.'
   )
+  checkRequest(cart, u.profile, u.context)
   if (cart.requires_double_confirmation && q.step === 1) {
     const again = await preview(db, u, source, 2)
     return {

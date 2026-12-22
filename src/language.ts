@@ -116,7 +116,9 @@ export function normalize(raw: string) {
   return raw
     .toLowerCase()
     .replace(/(\d),(\d{3})\b/g, '$1$2')
-    .replace(/[-–]/g, ' ')
+    .replace(/[-–_]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/\bchili paneer\b/g, 'chilli paneer')
     .replace(/[!?.]+$/, '')
     .trim()
     .replace(
@@ -124,6 +126,7 @@ export function normalize(raw: string) {
       (m) => synonyms[m]
     )
     .replace(/\bbir(?:i?ya|ya)nis?\b|\bbriyanis?\b/g, 'biryani')
+    .replace(/\b(?:veg|vegetable|vegetarian) biryani\b/g, 'veg dum biryani')
     .replace(/\bdosas\b/g, 'dosa')
     .replace(/\bdosai\b/g, 'dosa')
     .replace(/\bpanir\b/g, 'paneer')
@@ -141,7 +144,7 @@ export function quantity(t: string) {
 }
 const knownAllergens: Record<string, RegExp> = {
   peanut: /\b(?:peanuts?|groundnuts?|moongfali)\b/,
-  tree_nut: /\b(?:tree nuts?|almonds?|cashews?)\b/,
+  tree_nut: /\b(?:tree ?nuts?|almonds?|cashews?|walnuts?|pistachios?|hazelnuts?)\b/,
   dairy: /\b(?:dairy|milk|lactose)\b/,
   shellfish: /\b(?:shellfish|shrimps?|prawns?|crab)\b/,
   egg: /\beggs?\b/,
@@ -151,16 +154,23 @@ const knownAllergens: Record<string, RegExp> = {
 }
 export function extract(t: string, p: Profile) {
   const f: Filters = {}
+  const listed = t.replace(
+    /,\s*(?=(?:peanuts?|groundnuts?|tree nuts?|nuts?|milk|soy|eggs?|gluten|dairy|fish|shellfish|wheat|cashews?|almonds?)\b)/g,
+    ' and '
+  )
   const negative =
-    t.match(/(?:\b(?:no|without|avoid|exclude|allergic to|allergy to|bina)\s+)[^,.]{1,90}/g) ?? []
+    listed.match(
+      /(?:\b(?:no|without|avoid|exclude|allergic to|allergy to|intolerant to|strictly avoid|bina)\s+)[^,.]{1,90}/g
+    ) ?? []
   const exclude = [
     ...negative,
-    ...(t.match(/(?:tree nuts?|\w+)\s+(?:free|allergy|intoleran\w*|nahi)\b/g) ?? []),
+    ...(t.match(/(?:tree nuts?|\w+)\s*(?:free|allergy|intoleran\w*|nahi)\b/g) ?? []),
   ].join(' ')
   const avoid = Object.entries(knownAllergens)
     .filter(([, re]) => re.test(exclude))
     .map(([a]) => a)
-  if (/\bnuts?\b/.test(exclude)) avoid.push('peanut', 'tree_nut')
+  if (/\bseafood\b/.test(exclude)) avoid.push('fish', 'shellfish')
+  if (/\bnuts?\b/.test(exclude.replace(/\btree nuts?\b/g, ''))) avoid.push('peanut', 'tree_nut')
   if (/\bvegan\b/.test(t)) avoid.push('egg', 'dairy')
   if (/\beggless\b/.test(t)) avoid.push('egg')
   if (avoid.length) f.exclude_allergens = [...new Set(avoid)]
@@ -174,13 +184,14 @@ export function extract(t: string, p: Profile) {
   else if (/\b(quick|fast|jaldi|asap)\b/.test(t)) f.max_eta = 30
   const rating = t.match(/(?:rating|rated|above)\s*(\d(?:\.\d)?)|(\d(?:\.\d)?)\s*(?:\+|stars?)/)
   if (rating) f.min_rating = Number(rating[1] || rating[2])
-  if (/\b(jain)\b/.test(t)) f.diet = 'jain'
+  if (/\bjain\b/.test(t)) f.diet = 'jain'
   else if (
     /\b(veg|vegetarian|veggie|shakahari|vegan|pure veg|no meat)\b/.test(
       t.replace(/non ?veg(?:etarian)?/g, '')
     )
   )
     f.diet = 'veg'
+  else if (/\beggetarian\b/.test(t)) f.diet = 'eggetarian'
   if (/mild|less spicy|not spicy|no spice|kam teekha|kam tikha|low spice|non spicy/.test(t))
     f.max_spice = 2
   else if (/\b(spicy|hot|teekha|tikha|teekhi|tikhi|masaledar)\b/.test(t))
@@ -193,7 +204,17 @@ export function extract(t: string, p: Profile) {
     .replace(/\b\w+ (?:free|allergy)\b/g, '')
     .replace(/\beggetarian\b/g, '')
   const name = names.find((n) => new RegExp('\\b' + n + '\\b').test(food))
-  if (name) f.dish_name = name
+  if (name) {
+    f.dish_name = name
+    const portion = food.match(/\b(regular|combo|special|large)\b/)?.[1]
+    const exact = name === 'veg thali' ? 'veg thali (coastal)' : name
+    if (
+      portion &&
+      [...byDish.values()].some((d) => d.name.toLowerCase() === exact + ' (' + portion + ')')
+    ) {
+      f.dish_name = exact + ' (' + portion + ')'
+    }
+  }
   const cuisine = [
     'South Indian',
     'North Indian',
@@ -209,13 +230,26 @@ export function extract(t: string, p: Profile) {
     /\b(pizza|burger|sushi|samosa|sandwich|pasta|soup|coffee|pizza|tacos?|momos?|ice cream|kebab|sweets? from|boba|tea|naan|juice|roti)\b/.test(
       food
     )
-  const unknownRestaurant = !r && /\bfrom\s+[a-z][\w ]+\s+\d+\b/.test(t)
+  const unknownRestaurant =
+    !r && /\bfrom\s+(?!(?:any|an? |the menu|my usual|nearby|here|anywhere)\b)[a-z]/.test(t)
   const unsupportedExclusion =
-    /\b(?:no|without|avoid|allergic to|exclude|bina) (?!nuts?\b|tree nuts?\b|peanuts?\b|groundnuts?\b|egg?s?\b|soy|gluten|wheat|dairy|milk|lactose|shellfish|fish|shrimps?|prawns?|crab|almonds?|cashews?|spice|meat|moongfali)\w+/.test(
+    /\b(?:no|without|avoid|allergic to|allergy to|intolerant to|exclude|bina) (?!nuts?\b|tree ?nuts?\b|walnuts?\b|pistachios?\b|hazelnuts?\b|seafood\b|peanuts?\b|groundnuts?\b|eggs?\b|(?:soya?|gluten|wheat|dairy|milk|lactose|shellfish|fish|shrimps?|prawns?|crab|almonds?|cashews?|spice|meat|moongfali)\b)\w+/.test(
       t
     )
+  // Do not turn an unrecognised "X-free" request into an unrestricted order.
+  const unverified = [...t.matchAll(/\b(tree nuts?|[a-z]+) (?:free|allergy|intolerance)\b/g)].some(
+    ([, term]) =>
+      !Object.values(knownAllergens).some((re) => re.test(term)) &&
+      !/^(nuts?|seafood|an|a|my)$/.test(term)
+  )
   const mismatch = /\bnon ?veg(?:etarian)?\b/.test(t) && p.diet !== 'nonveg'
-  return { f, unsupported, unknownRestaurant, unsupportedExclusion, mismatch }
+  return {
+    f,
+    unsupported,
+    unknownRestaurant,
+    unsupportedExclusion: unsupportedExclusion || unverified,
+    mismatch,
+  }
 }
 export function mergeConstraints(previous: Filters, next: Filters) {
   const merged = { ...previous, ...next }
@@ -223,6 +257,7 @@ export function mergeConstraints(previous: Filters, next: Filters) {
     ...new Set([...(previous.exclude_allergens ?? []), ...(next.exclude_allergens ?? [])]),
   ]
   if (previous.diet === 'jain') merged.diet = 'jain'
+  if (previous.diet === 'veg' && next.diet === 'eggetarian') merged.diet = 'veg'
   if (next.max_spice) delete merged.min_spice
   if (next.min_spice) delete merged.max_spice
   return merged

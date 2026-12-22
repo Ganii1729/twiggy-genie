@@ -92,6 +92,18 @@ The planner first recognises approvals and explicit actions. For a food request 
 
 A vague request or a quantity without a target gets one question. A specific unavailable request stays unfilled. Edits reuse cart lines, and the usual meal comes from the newest non-cancelled order after fresh checks. This design supports English and common Romanised Hindi phrases. Complex instructions, arbitrary multilingual speech, unknown ingredients and nutritional claims remain outside reliable coverage. There is no external LLM or per-token charge.
 
+### Context and feedback
+
+I store temporary restrictions and the IDs of the last numbered choices in the user row’s `context` JSON. A preference such as “no peanuts” can narrow the next search without adding food. The next selection uses the ID that was shown. Once the suggestions are consumed or another ordinary search replaces them, an ordinal cannot replay that selection.
+
+I parse constraints before applying quantity edits and swaps. Each add, preview and checkout validates the proposed basket against the saved profile and active cart limits. I allow removals so a person can resolve an existing conflict. Emptying the cart, saving a profile or completing checkout clears the temporary restrictions. Profile restrictions remain in force until the user changes the profile.
+
+The feedback controls send the same messages as typed chat. Lower price and faster delivery look for a strictly better offer on the same base dish. Less spicy looks for a lower spice level within the dish family unless I name a replacement. A savoury dish stays savoury when I use the adjustment buttons. Different dish excludes all portions of the original dish. A failed search leaves the cart intact. Any new chat turn other than approval closes the old approval window.
+
+### Verification boundaries
+
+I use three separate checks. The commerce suite tests catalogue rules and state transitions. The SDK suite exercises public authentication, validation and order operations through HTTP. The sample evaluator creates fresh profiles, streams chat, reads the saved cart independently and checks it against the catalogue. Where an order is expected and feasible it confirms the preview and compares the persisted snapshot. Object keys can arrive in different orders, so the comparison checks values recursively.
+
 ## Group ordering
 
 Starting a group requires an existing cart. The host shares a 15-minute secret in the link fragment. The guest sends it in an authenticated POST body. The fragment is absent from HTTP request URLs. The server looks up a digest, intersects both profiles, restricts additions to the host's kitchen and checks the remaining budget. Guests receive menu choices and a success message. No guest receives the host address, order ID, checkout ID or session. The host can revoke access, and preview or emptying the cart closes the invitation.

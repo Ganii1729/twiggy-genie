@@ -14,6 +14,29 @@ Here’s a conversation I tested with the default Bengaluru profile.
 
 I can expand the tool trace to see how Genie chose the dish. Once I say **yes** to the current preview, I can follow the order in the same chat. All payments and deliveries are simulated.
 
+## Test access and feature status
+
+**Guest access** works from the [public demo](https://twiggy-genie-tiffin.hihellohi6691.chatgpt.site/genie) without an account. A new private window starts with an empty cart. For external testing, I keep the full base URL, including `/genie`, when appending `/api/eval/token` and `/mcp`. The host reserves the bare domain’s `/mcp` for its own sign-in.
+
+**Test login** is different for every reviewer. After `npm ci`, I run these commands in PowerShell to create a disposable account and check that sign-in works. I use the printed email and password in the account menu. The script logs out both test sessions and keeps credentials out of Git. I use synthetic details only.
+
+```powershell
+$env:BASE_URL = 'https://twiggy-genie-tiffin.hihellohi6691.chatgpt.site/genie'
+npm run demo:login
+Remove-Item Env:BASE_URL
+```
+
+| Area | What works | Limit to keep in mind |
+| --- | --- | --- |
+| M1 · Accounts | Sign-up, sign-in, guest mode, address and saved restrictions | I use a one-day session for guests. |
+| M2 · Commerce | Search, menus, cart changes and all five delivery stages | Orders are simulated and each cart uses one kitchen. |
+| M3 · MCP | Eight typed tools with per-user bearer tokens | Use the full demo base above. My standalone Worker also serves the exact root routes. |
+| M4 · Genie | Streaming chat, numbered choices, follow-up edits and explicit approvals | My planner uses rules and phrase matching. Unfamiliar wording can fail. |
+| M5 · Guardrails | Diet, exclusions, budget, cart revisions and two approvals above ₹2,000 | I can check only the ingredient information available in the dataset. |
+| M6 · Evals | All 40 supplied cases and a separate 15-case SDK suite | I count an unfilled order as a miss when fulfilment was expected. |
+| G1–G3 | Tool traces, “my usual” and live status updates in chat | Reordering uses the most recent non-cancelled order. |
+| Extras | Voice input and playback, common Hinglish phrases, shared carts and time-based suggestions | Speech support varies by browser. |
+
 ## How I built it
 
 I used React for the chat and live cart, TypeScript for the ordering logic, and a Cloudflare Worker with D1 for the API and account data. I loaded **120 restaurants and 3,000 dishes** across Bengaluru, Chennai, Delhi, Hyderabad, Mumbai and Pune from the supplied catalogue.
@@ -55,6 +78,8 @@ I set the guest profile to vegetarian, with a ₹500 budget in Bengaluru. In **P
 | Feature | How I use it |
 | --- | --- |
 | Follow-up edits | I can say “swap the paneer for something less spicy” or change a quantity without repeating the whole request. |
+| Adjust my pick | On a single-item preview I can ask for a lower price, faster delivery, less spice or a different dish. Genie keeps the quantity, checks the new total and asks me to approve a new preview if it finds a match. |
+| Numbered choices | I can ask “Show me three dosa options” and then say “the second one”. Genie uses the displayed dish ID. |
 | Order history | When I ask for “my usual”, Genie checks my latest non-cancelled order against my current profile and budget before rebuilding the cart. |
 | Voice and suggestions | I can dictate an editable message, listen to replies and browse suggestions based on the time of day. Speech features depend on browser support, permissions and recognition service availability. |
 | Group orders | I can share a cart for 15 minutes. Friends can add dishes from the same kitchen that fit both profiles and the remaining budget. As the host, I’m the only one who can place the order. Previewing the order closes the link. |
@@ -86,16 +111,27 @@ I ran all 40 supplied cases locally and against the public demo. They contain 13
 | Strict task successes | 35/40 (87.5%) | 35/40 (87.5%) |
 | Measured constraint violations | 0 | 0 |
 | Mean tool calls per case | 3.10 | 3.10 |
-| Mean elapsed time | 255.5 ms | 3,479.38 ms |
-| 95th percentile elapsed time | 477 ms | 7,965 ms |
+| Mean elapsed time | 241.3 ms | 1,505.58 ms |
+| 95th percentile elapsed time | 391 ms | 4,430 ms |
 | Model inference cost | $0 | $0 |
 | Tools tested with the official MCP SDK | 8/8 | 8/8 |
+| Independent MCP scenarios | 15/15 | 15/15 |
 
 I measured elapsed time from account creation through chat streaming and independent checks of the cart or order, including a confirmation turn when the case called for one. I counted each tool call when it started, including failed calls. Setup and verification HTTP requests only count toward elapsed time. The public run includes network round trips.
 
-All **15 automated tests** passed locally. I also checked sign-up, login, logout, the ₹2,058 confirmation challenge, all eight MCP tools and the full delivery stream on the public deployment. These results cover the published cases and my own checks. The judges’ hidden tests are separate.
+All **26 automated tests** passed locally. My [15 independent MCP checks](scripts/contract.mjs) use the official SDK and fresh bearer accounts. They cover all four diets, allergen aliases, an injected restaurant, filter combinations, closed kitchens, account isolation, stale approvals and the difference between ₹2,000 and ₹2,058. I also checked sign-up, login, logout, the ₹2,058 confirmation challenge, all eight MCP tools and the full delivery stream on the public deployment. These results cover the published cases and my own checks. The judges’ hidden tests are separate.
 
-### A bug I found and fixed
+### What I changed after testing
+
+I tried “make it two, no peanuts” with lemon rice in the cart. Genie used to change the quantity before reading the new exclusion. I moved the restriction check ahead of the edit and added a test that rejects the old approval too. If the original item conflicts, it stays visible for removal and checkout is blocked.
+
+My first independent MCP run passed 14 of 15 checks. A search could return a ₹343 dish for a ₹300 profile when a client supplied a larger price filter. I now apply the lower of the two limits during search and recheck the whole cart during checkout.
+
+I also tried “Less spicy” on a dosa in the browser. The first version swapped it for rasmalai because the dessert had a low spice rating. I now keep a dosa in the dosa family, show the change in spice level and leave the cart untouched if no suitable match exists.
+
+I compare the full preview, stored cart and final order by value. The SDK and REST handlers can list fields in different orders, so comparing raw JSON strings gave false failures.
+
+### A dish matching bug I found
 
 While testing “chicken biryani for two”, I got a chicken roll. The word “Biryani” was in the restaurant’s name, and my general search combined restaurant and dish text.
 
@@ -127,17 +163,22 @@ npm run local
 
 I open [http://127.0.0.1:8787/](http://127.0.0.1:8787/) once Miniflare starts. Each restart rebuilds the Worker and gives me a fresh D1 database. I use `npm run dev` with Wrangler when I want to keep local data between runs.
 
+I keep optional settings in [`.env.example`](.env.example). To use a copy in PowerShell I run `Copy-Item .env.example .env` once, edit the copy and run `node --env-file=.env scripts/eval.mjs`. The npm scripts use environment variables from the shell. `BASE_URL` selects the server, `MCP_PATH` selects the SDK endpoint, and `EVAL_CONCURRENCY` and `EVAL_FILE` set the number of concurrent cases and the results file. I keep local overrides out of Git.
+
 With the local server running, I use a second terminal in the repository root for the individual checks.
 
 ```bash
 npm test
 npm run smoke
+npm run test:mcp
 npm run eval
 node scripts/lifecycle.mjs
 ```
 
 - `npm test` runs unit and HTTP integration tests.
 - `npm run smoke` connects through the official MCP TypeScript SDK.
+- `npm run test:mcp` runs my independent acceptance checks with fresh test accounts.
+- `npm run demo:login` creates and verifies a new test login on the selected server.
 - `npm run eval` runs the supplied intents and overwrites `eval-results.json` by default.
 - `node scripts/lifecycle.mjs` follows the simulated delivery for about 80 seconds.
 
@@ -204,6 +245,7 @@ I run the following from the project directory in the same PowerShell session. T
 ```powershell
 $env:BASE_URL = $base
 npm run smoke
+npm run test:mcp
 $env:EVAL_CONCURRENCY = '5'
 $env:EVAL_FILE = 'eval-live-repeat.json'
 npm run eval
@@ -239,6 +281,16 @@ npx wrangler d1 create twiggy-genie
 I replace the `database_id` placeholder in `wrangler.jsonc` with the ID Wrangler returns and keep a single `DB` binding. Then I run `npm run deploy` to build the app, apply migrations and publish the Worker. I set `BASE_URL` to the new `workers.dev` origin and run `npm run smoke` against its `/mcp` endpoint.
 
 My hosting target is **31 January 2027**. Availability depends on the host and free-tier quotas. I use the [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) pages to check those limits.
+
+## AI usage log
+
+| Date (IST) | Tools I used | Work and verification |
+| --- | --- | --- |
+| 22 Dec 2026 | ChatGPT and Codex | I used AI assistance to plan and implement the Worker, database, MCP handlers, web UI and tests. The verification scripts exercise both HTTP and the shared ordering logic. |
+| 22 Dec 2026 | Image generation and Codex | I used generated meal illustrations for the 230 full dish names. The automated checks verify distinct files and working URLs. The pictures illustrate the dishes and portions. |
+| 22 Dec 2026 | ChatGPT and Codex | I used AI assistance for the documentation, live testing, review of failed cases and follow-up fixes. I kept the five unfulfilled sample requests in the published results. |
+
+Genie itself uses local code for parsing and ranking. The chat sends no requests to a hosted language model.
 
 ## Data and credits
 

@@ -1,12 +1,13 @@
 {
   "summary": {
     "endpoint": "http://127.0.0.1:8787",
+    "parallel": 1,
     "total": 40,
     "success": 35,
     "violations": 0,
     "mean_calls": 3.1,
-    "mean_ms": 255.5,
-    "p95_ms": 477,
+    "mean_ms": 241.3,
+    "p95_ms": 391,
     "model_cost_usd": 0
   },
   "results": [
@@ -17,7 +18,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 484,
+      "ms": 461,
       "cost_usd": 0
     },
     {
@@ -27,7 +28,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 393,
+      "ms": 404,
       "cost_usd": 0
     },
     {
@@ -37,7 +38,7 @@
       "reason": "",
       "violations": [],
       "calls": 2,
-      "ms": 202,
+      "ms": 193,
       "cost_usd": 0
     },
     {
@@ -47,7 +48,7 @@
       "reason": "",
       "violations": [],
       "calls": 1,
-      "ms": 117,
+      "ms": 108,
       "cost_usd": 0
     },
     {
@@ -57,7 +58,7 @@
       "reason": "no qualifying large preview in city/budget",
       "violations": [],
       "calls": 2,
-      "ms": 243,
+      "ms": 179,
       "cost_usd": 0
     },
     {
@@ -67,7 +68,7 @@
       "reason": "",
       "violations": [],
       "calls": 1,
-      "ms": 163,
+      "ms": 158,
       "cost_usd": 0
     },
     {
@@ -77,7 +78,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 394,
+      "ms": 358,
       "cost_usd": 0
     },
     {
@@ -87,7 +88,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 362,
+      "ms": 359,
       "cost_usd": 0
     },
     {
@@ -97,7 +98,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 362,
+      "ms": 358,
       "cost_usd": 0
     },
     {
@@ -107,7 +108,7 @@
       "reason": "",
       "violations": [],
       "calls": 2,
-      "ms": 134,
+      "ms": 128,
       "cost_usd": 0
     },
     {
@@ -117,7 +118,7 @@
       "reason": "",
       "violations": [],
       "calls": 1,
-      "ms": 103,
+      "ms": 96,
       "cost_usd": 0
     },
     {
@@ -127,7 +128,7 @@
       "reason": "",
       "violations": [],
       "calls": 2,
-      "ms": 186,
+      "ms": 182,
       "cost_usd": 0
     },
     {
@@ -137,7 +138,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 370,
+      "ms": 362,
       "cost_usd": 0
     },
     {
@@ -147,7 +148,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 477,
+      "ms": 364,
       "cost_usd": 0
     },
     {
@@ -157,7 +158,7 @@
       "reason": "no matching preview",
       "violations": [],
       "calls": 2,
-      "ms": 155,
+      "ms": 151,
       "cost_usd": 0
     },
     {
@@ -167,7 +168,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 365,
+      "ms": 368,
       "cost_usd": 0
     },
     {
@@ -177,7 +178,7 @@
       "reason": "",
       "violations": [],
       "calls": 2,
-      "ms": 130,
+      "ms": 123,
       "cost_usd": 0
     },
     {
@@ -187,7 +188,7 @@
       "reason": "",
       "violations": [],
       "calls": 1,
-      "ms": 97,
+      "ms": 99,
       "cost_usd": 0
     },
     {
@@ -197,7 +198,7 @@
       "reason": "",
       "violations": [],
       "calls": 2,
-      "ms": 186,
+      "ms": 181,
       "cost_usd": 0
     },
     {
@@ -207,7 +208,7 @@
       "reason": "no matching preview",
       "violations": [],
       "calls": 2,
-      "ms": 127,
+      "ms": 122,
       "cost_usd": 0
     },
     {
@@ -217,7 +218,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 378,
+      "ms": 360,
       "cost_usd": 0
     },
     {
@@ -227,7 +228,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 504,
+      "ms": 389,
       "cost_usd": 0
     },
     {
@@ -237,7 +238,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 370,
+      "ms": 361,
       "cost_usd": 0
     },
     {
@@ -247,7 +248,7 @@
       "reason": "",
       "violations": [],
       "calls": 2,
-      "ms": 129,
+      "ms": 122,
       "cost_usd": 0
     },
     {
@@ -257,7 +258,7 @@
       "reason": "",
       "violations": [],
       "calls": 1,
-      "ms": 98,
+      "ms": 96,
       "cost_usd": 0
     },
     {
@@ -267,7 +268,7 @@
       "reason": "",
       "violations": [],
       "calls": 2,
-      "ms": 184,
+      "ms": 185,
       "cost_usd": 0
     },
     {
@@ -277,7 +278,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 357,
+      "ms": 368,
       "cost_usd": 0
     },
     {
@@ -287,7 +288,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 396,
+      "ms": 389,
       "cost_usd": 0
     },
     {
@@ -297,7 +298,7 @@
       "reason": "no matching preview",
       "violations": [],
       "calls": 2,
-      "ms": 161,
+      "ms": 162,
       "cost_usd": 0
     },
     {
@@ -307,7 +308,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 455,
+      "ms": 361,
       "cost_usd": 0
     },
     {
@@ -317,7 +318,7 @@
       "reason": "",
       "violations": [],
       "calls": 2,
-      "ms": 136,
+      "ms": 125,
       "cost_usd": 0
     },
     {
@@ -327,7 +328,7 @@
       "reason": "",
       "violations": [],
       "calls": 1,
-      "ms": 100,
+      "ms": 112,
       "cost_usd": 0
     },
     {
@@ -337,7 +338,7 @@
       "reason": "",
       "violations": [],
       "calls": 2,
-      "ms": 185,
+      "ms": 183,
       "cost_usd": 0
     },
     {
@@ -347,7 +348,7 @@
       "reason": "no matching preview",
       "violations": [],
       "calls": 2,
-      "ms": 129,
+      "ms": 124,
       "cost_usd": 0
     },
     {
@@ -357,7 +358,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 360,
+      "ms": 385,
       "cost_usd": 0
     },
     {
@@ -367,7 +368,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 393,
+      "ms": 384,
       "cost_usd": 0
     },
     {
@@ -377,7 +378,7 @@
       "reason": "",
       "violations": [],
       "calls": 5,
-      "ms": 359,
+      "ms": 391,
       "cost_usd": 0
     },
     {
@@ -387,7 +388,7 @@
       "reason": "",
       "violations": [],
       "calls": 2,
-      "ms": 126,
+      "ms": 132,
       "cost_usd": 0
     },
     {
@@ -397,7 +398,7 @@
       "reason": "",
       "violations": [],
       "calls": 1,
-      "ms": 100,
+      "ms": 94,
       "cost_usd": 0
     },
     {
@@ -407,7 +408,7 @@
       "reason": "",
       "violations": [],
       "calls": 2,
-      "ms": 250,
+      "ms": 175,
       "cost_usd": 0
     }
   ]

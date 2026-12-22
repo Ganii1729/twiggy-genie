@@ -811,14 +811,36 @@ function App() {
                           </details>
                         )}
                         <div>{t.text || 'Thinking…'}</div>
-                        {t.options?.map((d) => (
+                        {t.options?.map((d, index) => (
                           <button className="option" key={d.id} onClick={() => show(d)}>
                             <DishPhoto dish={d} small />
                             <span>
-                              {d.name} · {money(d.price)} · {d.eta_minutes} min
+                              {index + 1}. {d.name} · {money(d.price)} · {d.eta_minutes} min
                             </span>
                           </button>
                         ))}
+                        {t.preview &&
+                          pending === t.preview.confirmation_id &&
+                          t.kind === 'preview' &&
+                          t.preview.cart.items.length === 1 && (
+                            <div className="tune" role="group" aria-label="Adjust this recommendation">
+                              <span>Adjust my pick</span>
+                              <button disabled={busy} onClick={() => send('Cheaper')}>
+                                Lower price
+                              </button>
+                              <button disabled={busy} onClick={() => send('Faster')}>
+                                Faster delivery
+                              </button>
+                              {t.preview.cart.items[0].spice_level > 0 && (
+                                <button disabled={busy} onClick={() => send('Less spicy')}>
+                                  Less spicy
+                                </button>
+                              )}
+                              <button disabled={busy} onClick={() => send('Another dish')}>
+                                Different dish
+                              </button>
+                            </div>
+                          )}
                         {t.preview && pending === t.preview.confirmation_id && (
                           <div className="actions">
                             <button className="primary" disabled={busy} onClick={() => send('Yes')}>

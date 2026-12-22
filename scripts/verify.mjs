@@ -27,6 +27,7 @@ try {
   if (!ready) throw new Error('Local server did not start within 30 seconds')
   await requireSuccess('--test', 'tests/commerce.test.mjs')
   await requireSuccess('scripts/smoke.mjs')
+  await requireSuccess('scripts/contract.mjs')
 } finally {
   server.kill('SIGINT')
 }

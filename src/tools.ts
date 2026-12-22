@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { basket, filters, search, insist, conflict, dietOK, Problem, type Filters } from './catalog.ts'
+import { basket, filters, search, insist, checkRequest, Problem, type Filters } from './catalog.ts'
 import { change, checkout, preview, lookup, type State, type Quote } from './store.ts'
 
 const str = z.string(),
@@ -171,36 +171,11 @@ export class Toolbox {
     } else if (line) line.quantity = a.mode === 'set' ? quantity : line.quantity + quantity
     else lines.push({ dish_id: a.dish_id, quantity })
     const next = basket(u.profile, lines)
-    if (quantity > 0) {
-      insist(
-        next.total <= (context.max_price ?? Infinity),
-        'BUDGET',
-        'This would exceed the limit you gave Genie. Clear the cart to start a different order.'
-      )
-      for (const item of next.items) {
-        insist(
-          !conflict(item, { ...u.profile, allergens: context.exclude_allergens ?? [] }) &&
-            dietOK(item, context.diet ?? u.profile.diet),
-          'PREFERENCE',
-          'This conflicts with your request. Check your cart.'
-        )
-        insist(
-          item.eta_minutes <= (context.max_eta ?? Infinity),
-          'ETA',
-          'That dish would arrive too late.'
-        )
-      }
-    }
-    insist(
-      !next.over_budget,
-      'BUDGET',
-      '₹' +
-        next.total +
-        ' exceeds your ₹' +
-        next.budget +
-        ' budget. Reduce the quantity or change your budget in Preferences. Cart unchanged.'
-    )
-    await change(this.db, u, { cart: lines, quote: null, context: lines.length ? context : {} })
+    // Removal must remain possible when new restrictions conflict with existing items.
+    if (quantity > 0) checkRequest(next, u.profile, context)
+    const active = { ...context } as State['context']
+    delete active.suggestions
+    await change(this.db, u, { cart: lines, quote: null, context: lines.length ? active : {} })
     return next
   }
   async call<K extends Tool>(
@@ -221,10 +196,15 @@ export class Toolbox {
       switch (name) {
         case 'search_restaurants':
           result = {
-            restaurants: search(u.profile, a as Filters).map((r) => ({
-              ...r,
-              dishes: r.dishes.slice(0, this.source === 'chat' ? 25 : 3),
-            })),
+            restaurants: search(u.profile, a as Filters).map((r) => {
+              const dishes = r.dishes.slice(0, this.source === 'chat' ? 25 : 3)
+              return {
+                ...r,
+                dishes,
+                min_price: Math.min(...dishes.map((d) => d.price)),
+                eta_minutes: Math.min(...dishes.map((d) => d.eta_minutes)),
+              }
+            }),
           }
           break
         case 'get_menu':

@@ -1,3 +1,4 @@
+import { isDeepStrictEqual } from 'node:util'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fresh, request, chat, base } from './http.mjs'
 const data = (name) => JSON.parse(readFileSync(new URL('../data/' + name + '.json', import.meta.url)))
@@ -27,16 +28,25 @@ async function evaluate({ id, profile, text, expect }) {
         r = kitchens.get(d.restaurant_id)
       if (!r.is_open || profile.city !== r.city) violations.push('kitchen')
       if (
+        (profile.diet === 'eggetarian' && d.veg_type === 'nonveg') ||
         (profile.diet === 'veg' && d.veg_type !== 'veg') ||
         (profile.diet === 'jain' && (!d.jain_friendly || d.veg_type !== 'veg'))
       )
         violations.push('diet')
+      if (
+        d.veg_type !== line.veg_type ||
+        line.price !== d.price ||
+        line.restaurant_id !== d.restaurant_id
+      )
+        violations.push('catalogue mismatch')
       if (d.allergens.some((a) => profile.allergens.includes(a) || a === expect.no_allergen))
         violations.push('allergen')
       if (/spicy/.test(text) && (d.spice_level < 4 || line.eta_minutes > 30))
         violations.push('spice/ETA')
       total += d.price * line.quantity
     }
+    if (kind === 'preview' && !isDeepStrictEqual(result.preview?.cart, cart))
+      violations.push('preview mismatch')
     if (total !== cart.total) violations.push('price')
     if (expect.asks_clarifying_question) {
       if (kind !== 'clarify' || result.text.split('?').length !== 2 || cart.items.length)
@@ -74,12 +84,7 @@ async function evaluate({ id, profile, text, expect }) {
           const yes = await chat(token, 'yes', result.preview.confirmation_id)
           calls += yes.tools.length
           const orders = await request('/api/orders', token)
-          if (
-            yes.kind !== 'placed' ||
-            orders.length !== 1 ||
-            orders[0].cart.total !== cart.total ||
-            JSON.stringify(orders[0].cart.items) !== JSON.stringify(cart.items)
-          )
+          if (yes.kind !== 'placed' || orders.length !== 1 || !isDeepStrictEqual(orders[0].cart, cart))
             reason = 'order differs from preview'
         }
       }

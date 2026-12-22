@@ -8,4 +8,8 @@ dist
 coverage
 .sites-runtime
 
+!.env.example
+eval-repeat.json
+eval-live-repeat.json
+
 .openai/

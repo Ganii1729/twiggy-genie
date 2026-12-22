@@ -36,6 +36,21 @@ const aliases: Record<string, string> = {
   tree_nuts: 'tree_nut',
   cashew: 'tree_nut',
   almond: 'tree_nut',
+  almonds: 'tree_nut',
+  cashews: 'tree_nut',
+  walnuts: 'tree_nut',
+  walnut: 'tree_nut',
+  pistachio: 'tree_nut',
+  pistachios: 'tree_nut',
+  hazelnut: 'tree_nut',
+  hazelnuts: 'tree_nut',
+  prawns: 'shellfish',
+  shrimps: 'shellfish',
+  crab: 'shellfish',
+  crabs: 'shellfish',
+  shell_fish: 'shellfish',
+  treenuts: 'tree_nut',
+  treenut: 'tree_nut',
   eggs: 'egg',
   milk: 'dairy',
   lactose: 'dairy',
@@ -95,6 +110,7 @@ export type Restaurant = (typeof restaurants)[number]
 export type Dish = (typeof rawDishes)[number]
 export const byRestaurant = new Map(restaurants.map((r) => [r.id, r]))
 export const byDish = new Map(rawDishes.map((d) => [d.id, d]))
+const dishNames = [...new Set(rawDishes.map((d) => d.name.toLowerCase()))]
 export const menus = new Map<string, Dish[]>()
 for (const d of rawDishes) {
   if (!menus.has(d.restaurant_id)) menus.set(d.restaurant_id, [])
@@ -159,6 +175,9 @@ export type Filters = z.infer<typeof filters>
 export function search(p: Profile, f: Filters, menu = false) {
   const avoid = canonical(f.exclude_allergens || [])
   const words = (f.query || '').toLowerCase().split(/\s+/)
+  const ceiling = Math.min(p.budget, f.max_price ?? Infinity)
+  const query = f.query?.toLowerCase()
+  const namedDish = query && dishNames.some((name) => name.includes(query))
   const results = []
   for (const r of restaurants) {
     if (
@@ -185,12 +204,13 @@ export function search(p: Profile, f: Filters, menu = false) {
         )
           return false
         if (
-          d.price > (f.max_price ?? Infinity) ||
+          d.price > ceiling ||
           d.prep_minutes + mins > Math.min(f.max_eta ?? Infinity, f.max_eta_minutes ?? Infinity)
         )
           return false
         if (d.spice_level < (f.min_spice ?? 0) || d.spice_level > (f.max_spice ?? 5)) return false
         if (f.dish_name && !d.name.toLowerCase().includes(f.dish_name.toLowerCase())) return false
+        if (namedDish && !d.name.toLowerCase().includes(query!)) return false
         const hay = (r.name + ' ' + r.cuisine + ' ' + d.name + ' ' + r.id + ' ' + d.id).toLowerCase()
         return words.every((w) => hay.includes(w))
       })
@@ -252,3 +272,26 @@ export function basket(p: Profile, lines: Line[]) {
   }
 }
 export type Basket = ReturnType<typeof basket>
+
+// Chat may tighten the saved profile. Recheck the whole proposed basket, including existing lines.
+export function checkRequest(cart: Basket, p: Profile, constraints: Filters) {
+  const limit = Math.min(p.budget, constraints.max_price ?? Infinity)
+  insist(
+    cart.total <= limit,
+    'BUDGET',
+    'This cart exceeds the ₹' + limit + ' limit. Reduce the quantity or change your budget.'
+  )
+  for (const item of cart.items) {
+    const blocked = conflict(item, { ...p, allergens: constraints.exclude_allergens ?? [] })
+    insist(
+      !blocked && dietOK(item, constraints.diet ?? p.diet),
+      'PREFERENCE',
+      item.name + ' conflicts with your diet or exclusions. Remove it or choose a replacement.'
+    )
+    insist(
+      item.eta_minutes <= (constraints.max_eta ?? Infinity),
+      'ETA',
+      item.name + ' would arrive too late. Remove it or choose a faster dish.'
+    )
+  }
+}

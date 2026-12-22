@@ -10,7 +10,7 @@ export async function request(path, token, data, method = data ? 'POST' : 'GET',
     body: data ? JSON.stringify(data) : undefined,
   })
   const value = await r.text()
-  assert.equal(r.status, status, path + ' ' + r.status + ' ' + value.slice(0, 180))
+  assert.equal(r.status, status, path + ' returned HTTP ' + r.status)
   return JSON.parse(value)
 }
 export async function fresh(profile = {}) {
