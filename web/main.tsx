@@ -47,7 +47,8 @@ import {
   type Turn,
   type Profile,
 } from './api'
-import { art, Brand, Bag, HeroArt } from './art'
+import { groupOffers } from './dish-photo'
+import { DishPhoto, Brand, Bag, HeroArt } from './art'
 const cities = ['Bengaluru', 'Chennai', 'Delhi', 'Hyderabad', 'Mumbai', 'Pune']
 const diets = { veg: 'Vegetarian', nonveg: 'Non-veg', jain: 'Jain', eggetarian: 'Eggetarian' }
 const allergyOptions = ['peanut', 'tree_nut', 'dairy', 'gluten', 'egg', 'soy', 'shellfish', 'fish']
@@ -216,6 +217,7 @@ function App() {
     [error, warn] = useState(''),
     [busy, working] = useState(false),
     [focus, select] = useState<Dish>()
+  const [offers, setOffers] = useState<Dish[]>([])
   const [turns, update] = useState<Turn[]>([]),
     [draft, write] = useState(''),
     [pending, approve] = useState<string>(),
@@ -437,16 +439,31 @@ function App() {
   }
   for (const r of kitchens) if (!picks.some((d) => d.cuisine === r.cuisine)) picks.push(r.dishes[0])
   const featured = picks.slice(0, 4)
-  function show(d: Dish) {
+  const results =
+    page === 'Explore'
+      ? groupOffers(
+          all.filter(
+            (d) =>
+              (category === 'All' || d.cuisine === category) &&
+              (d.name + ' ' + d.restaurant_name).toLowerCase().includes(query.trim().toLowerCase())
+          ),
+          cart?.items ?? []
+        )
+      : []
+  function show(d: Dish, choices: Dish[] = [d]) {
+    setOffers(choices)
     select(d)
     open('Dish')
   }
-  function card(d: Dish) {
+  function card(d: Dish, choices: Dish[] = [d]) {
     const line = cart?.items.find((i) => i.id === d.id)
+    const portion = d.name.match(/\((Combo|Regular|Large|Special)\)$/)?.[1]
     return (
       <article className="dish" key={d.id}>
-        <button className="detail" onClick={() => show(d)}>
-          <div className={art(d)}>
+        <button className="detail" onClick={() => show(d, choices)}>
+          <div className="photo">
+            <DishPhoto dish={d} />
+            {portion && <span className="portion">{portion}</span>}
             <span className="rating">
               <Star size={13} fill="#ffb425" color="#ffb425" />
               {d.rating.toFixed(1)}
@@ -458,6 +475,11 @@ function App() {
               <strong>{name(d)}</strong>
             </div>
             <div className="sub">{d.restaurant_name}</div>
+            {choices.length > 1 && (
+              <div className="otherKitchens">
+                +{choices.length - 1} more {choices.length === 2 ? 'restaurant' : 'restaurants'}
+              </div>
+            )}
             <div className="price">
               <b>{money(d.price)}</b>
               <span>
@@ -582,6 +604,7 @@ function App() {
               <h4>{cart!.items[0].restaurant_name}</h4>
               {cart!.items.map((d) => (
                 <div className="line" key={d.id}>
+                  <DishPhoto dish={d} small />
                   <span>
                     <strong>
                       <Veg d={d} /> {d.name}
@@ -715,7 +738,7 @@ function App() {
                     View all
                   </button>
                 </div>
-                <div className="grid">{featured.map(card)}</div>
+                <div className="grid">{featured.map((d) => card(d))}</div>
                 {!kitchens.length && (
                   <p>
                     {user ? 'No dishes match your current preferences.' : 'Finding dishes near you…'}
@@ -790,7 +813,10 @@ function App() {
                         <div>{t.text || 'Thinking…'}</div>
                         {t.options?.map((d) => (
                           <button className="option" key={d.id} onClick={() => show(d)}>
-                            {d.name} · {money(d.price)} · {d.eta_minutes} min
+                            <DishPhoto dish={d} small />
+                            <span>
+                              {d.name} · {money(d.price)} · {d.eta_minutes} min
+                            </span>
                           </button>
                         ))}
                         {t.preview && pending === t.preview.confirmation_id && (
@@ -832,26 +858,8 @@ function App() {
                   </button>
                 ))}
               </div>
-              <div className="grid">
-                {all
-                  .filter(
-                    (d) =>
-                      (category === 'All' || d.cuisine === category) &&
-                      (d.name + ' ' + d.restaurant_name).toLowerCase().includes(query.toLowerCase())
-                  )
-                  .filter(
-                    (d, i, arr) =>
-                      arr.findIndex(
-                        (x) => name(x) === name(d) && x.restaurant_id === d.restaurant_id
-                      ) === i
-                  )
-                  .map(card)}
-              </div>
-              {!all.some(
-                (d) =>
-                  (category === 'All' || d.cuisine === category) &&
-                  (d.name + ' ' + d.restaurant_name).toLowerCase().includes(query.toLowerCase())
-              ) && <p>No matches for your preferences. Try a different search.</p>}
+              <div className="grid">{results.map((choices) => card(choices[0], choices))}</div>
+              {!results.length && <p>No matches for your preferences. Try a different search.</p>}
             </section>
           )}
           {page === 'Orders' && (
@@ -941,7 +949,10 @@ function App() {
                     })
                   }
                 >
-                  <Veg d={d} /> {d.name} · {money(d.price)}
+                  <DishPhoto dish={d} small />
+                  <span>
+                    <Veg d={d} /> {d.name} · {money(d.price)}
+                  </span>
                 </button>
               ))}
             </>
@@ -977,10 +988,27 @@ function App() {
           )}
           {modal === 'Dish' && focus && (
             <div className="focus">
-              <div className={art(focus)} />
+              <div className="photo">
+                <DishPhoto dish={focus} eager />
+              </div>
               <h2>
                 <Veg d={focus} /> {focus.name}
               </h2>
+              {offers.length > 1 && (
+                <label>
+                  Choose restaurant
+                  <select
+                    value={focus.id}
+                    onChange={(e) => select(offers.find((d) => d.id === e.target.value))}
+                  >
+                    {offers.map((o) => (
+                      <option key={o.id} value={o.id}>
+                        {o.restaurant_name} · {money(o.price)} · {o.eta_minutes} min
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
               <p>
                 {focus.restaurant_name} · {focus.rating} stars · {focus.eta_minutes} min
               </p>

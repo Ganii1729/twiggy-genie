@@ -197,3 +197,38 @@ test('group link permits safe additions only, protects private fields and expire
   await preview(a)
   await request('/api/group', b, { token }, 'POST', 404)
 })
+
+test('every exact dish name has its own working WebP, including portion variants', async () => {
+  const { dishPhotoPath } = await import('../web/dish-photo.ts')
+  const { createHash } = await import('node:crypto')
+  const names = new Set([...byDish.values()].map((d) => d.name))
+  assert.equal(names.size, 230)
+  const photos = new Set()
+  for (const name of names) {
+    const response = await fetch(base + dishPhotoPath(name))
+    assert.equal(response.status, 200, name)
+    assert.equal(response.headers.get('content-type'), 'image/webp')
+    const data = Buffer.from(await response.arrayBuffer())
+    assert.equal(data.toString('ascii', 8, 12), 'WEBP', name)
+    const hash = createHash('sha256').update(data).digest('hex')
+    assert(!photos.has(hash), 'Duplicate image for ' + name)
+    photos.add(hash)
+  }
+  assert.equal((await fetch(base + '/dishes/unknown.webp')).status, 404)
+})
+
+test('Explore groups matching names, preserves variant and restaurant pricing, and favours the cart', async () => {
+  const { groupOffers } = await import('../web/dish-photo.ts')
+  const regular = {
+    name: 'Masala Dosa',
+    id: 'D0011',
+    restaurant_id: 'R001',
+    price: 250,
+    eta_minutes: 15,
+  }
+  const other = { ...regular, id: 'D0027', restaurant_id: 'R002', price: 180, eta_minutes: 28 }
+  const combo = { ...regular, id: 'D0002', name: 'Masala Dosa (Combo)' }
+  const rows = [regular, other, combo]
+  assert.deepEqual(groupOffers(rows, []), [[other, regular], [combo]])
+  assert.deepEqual(groupOffers(rows, [regular]), [[regular, other], [combo]])
+})

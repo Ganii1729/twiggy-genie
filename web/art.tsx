@@ -1,4 +1,5 @@
-import type { Dish } from './api'
+import { mount, type Dish } from './api'
+import { dishPhotoPath } from './dish-photo'
 export function Brand({ size = 39 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" fill="none" aria-hidden="true">
@@ -48,24 +49,29 @@ export function Bag() {
     </svg>
   )
 }
-export function art(d: Dish) {
-  const names = [
-    '',
-    'South Indian',
-    'North Indian',
-    'Street Food',
-    'Chinese',
-    'Desserts',
-    'Healthy',
-    'Biryani',
-    'Seafood',
-  ]
-  return 'photo tile' + Math.max(1, names.indexOf(d.cuisine))
+export function DishPhoto({
+  dish,
+  small = false,
+  eager = false,
+}: {
+  dish: Dish
+  small?: boolean
+  eager?: boolean
+}) {
+  return (
+    <img
+      className={small ? 'dishThumb' : 'dishPhoto'}
+      src={mount + dishPhotoPath(dish.name)}
+      alt={dish.name}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+    />
+  )
 }
 export function HeroArt() {
   return (
     <div className="heroArt" aria-hidden="true">
-      <div className="bowl photo"></div>
+      <div className="bowl"></div>
       <svg viewBox="0 0 370 250">
         <path
           d="M67 15q4 18 19 21-15 4-19 21-4-17-19-21 15-3 19-21M341 123q3 14 15 17-12 2-15 17-4-15-16-17 12-3 16-17"

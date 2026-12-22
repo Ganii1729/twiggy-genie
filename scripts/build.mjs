@@ -1,5 +1,6 @@
 import { build } from 'esbuild'
-import { mkdirSync, copyFileSync, existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, copyFileSync, existsSync, rmSync } from 'node:fs'
 const common = { bundle: true, minify: true, format: 'esm', target: 'es2022', logLevel: 'info' }
 await build({
   ...common,
@@ -8,6 +9,9 @@ await build({
   outfile: 'dist/web/app.js.txt',
   define: { 'process.env.NODE_ENV': '"production"' },
 })
+// Unpack the menu at build time. Browsers request individual WebPs, never the full archive.
+rmSync('dist/web/dishes', { recursive: true, force: true })
+execFileSync('tar', ['-xzf', 'web/dishes.tar.gz', '-C', 'dist/web'])
 await build({
   ...common,
   entryPoints: ['src/server.ts'],

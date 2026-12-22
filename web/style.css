@@ -293,19 +293,16 @@ h1 {
   width: 100%;
   height: 100%;
 }
-.photo {
-  background: url(/food.webp) no-repeat;
-  background-size: 301% auto;
-}
 .bowl {
+  background: url(/hero.webp) no-repeat;
   position: absolute;
   right: 6%;
   top: 7%;
   width: min(75%, 294px);
   aspect-ratio: 1;
   border-radius: 50%;
-  background-size: 325% 322%;
-  background-position: 1.75% 1.9%;
+  background-size: 108.33% 107.33%;
+  background-position: 47% 57%;
   box-shadow: 2px 16px 21px #48258046;
   transform: rotate(10deg);
 }
@@ -422,38 +419,46 @@ h1 {
   box-shadow: 0 9px 26px #37245212;
 }
 .detail {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   text-align: left;
   width: 100%;
 }
 .detail > .photo {
-  height: clamp(128px, 11vw, 167px);
+  width: 100%;
+  height: clamp(136px, 12vw, 182px);
   position: relative;
   background-color: #eee;
 }
-.tile1 {
-  background-position: 50% 8%;
+.photo {
+  overflow: hidden;
+  background: #f4f1ed;
 }
-.tile2 {
-  background-position: 100% 10%;
+.dishPhoto,
+.dishThumb {
+  display: block;
+  object-fit: cover;
+  object-position: center;
+  width: 100%;
+  height: 100%;
 }
-.tile3 {
-  background-position: 0 50%;
+.dishThumb {
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 10px;
 }
-.tile4 {
-  background-position: 50% 50%;
-}
-.tile5 {
-  background-position: 100% 50%;
-}
-.tile6 {
-  background-position: 0 92%;
-}
-.tile7 {
-  background-position: 50% 92%;
-}
-.tile8 {
-  background-position: 100% 92%;
+.portion {
+  position: absolute;
+  bottom: 9px;
+  left: 10px;
+  padding: 4px 8px;
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 650;
+  border-radius: 7px;
+  background: #191423cc;
 }
 .rating {
   position: absolute;
@@ -470,6 +475,10 @@ h1 {
   box-shadow: 0 1px 6px #1111;
 }
 .dishInfo {
+  width: 100%;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
   padding: 16px;
 }
 .dishTitle {
@@ -479,9 +488,8 @@ h1 {
   font-size: 1.04rem;
   letter-spacing: -0.36px;
   font-weight: 750;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .veg {
   display: inline-grid;
@@ -511,6 +519,21 @@ small,
   font-weight: 450;
   font-size: 0.88rem;
   color: var(--muted);
+}
+.otherKitchens {
+  color: var(--purple);
+  margin-top: 3px;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+.dishInfo > .sub,
+.otherKitchens {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.dishInfo > :nth-last-child(2) {
+  margin-bottom: auto;
 }
 .dishInfo .sub {
   margin-top: 5px;
@@ -664,7 +687,13 @@ small,
   margin: 20px 0;
   font-size: 0.92rem;
 }
+.line > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .line .step {
+  flex: none;
   position: static;
 }
 .line small {
@@ -778,7 +807,9 @@ footer {
   flex-wrap: wrap;
 }
 .option {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 10px;
   margin: 9px 0;
   border: 1px solid var(--line);
   border-radius: 12px;
@@ -897,7 +928,7 @@ dialog .panel {
 }
 .focus .photo {
   width: 100%;
-  aspect-ratio: 1.85;
+  aspect-ratio: 1.4;
   border-radius: 14px;
   margin: 14px 0;
 }

@@ -70,6 +70,12 @@ I accelerated the delivery simulator so I could test the full sequence in **80 s
 | 50–79 seconds | `OUT_FOR_DELIVERY` | No |
 | 80 seconds onward | `DELIVERED` | No |
 
+### How I match photos to the menu
+
+I gave each of the 230 distinct names in the catalogue its own image, including Regular, Large, Special and Combo versions of the 46 dishes. I use the full name to look up a WebP photo across the menu, chat, cart and dish details. When several restaurants offer the same dish and portion, I group them on one Explore card. Opening the card lets me compare prices and delivery times.
+
+I keep the 230 WebPs in `web/dishes.tar.gz`. My build unpacks them into `dist/web/dishes` and bundles them in the Worker. The browser loads individual images as I scroll. My tests check every image URL, verify that the 230 files are distinct and check that the restaurant selector keeps the right offer for an existing cart.
+
 ## What my tests showed
 
 I ran all 40 supplied cases locally and against the public demo. They contain 13 distinct request texts repeated across different profiles. I created a new account for each case and ran one case at a time locally and five at a time online.
@@ -87,7 +93,7 @@ I ran all 40 supplied cases locally and against the public demo. They contain 13
 
 I measured elapsed time from account creation through chat streaming and independent checks of the cart or order, including a confirmation turn when the case called for one. I counted each tool call when it started, including failed calls. Setup and verification HTTP requests only count toward elapsed time. The public run includes network round trips.
 
-All **13 automated tests** passed locally. I also checked sign-up, login, logout, the ₹2,058 confirmation challenge, all eight MCP tools and the full delivery stream on the public deployment. These results cover the published cases and my own checks. The judges’ hidden tests are separate.
+All **15 automated tests** passed locally. I also checked sign-up, login, logout, the ₹2,058 confirmation challenge, all eight MCP tools and the full delivery stream on the public deployment. These results cover the published cases and my own checks. The judges’ hidden tests are separate.
 
 ### A bug I found and fixed
 
@@ -109,7 +115,7 @@ I also checked a mismatch in case 6. The request names “Spice House 7”, whil
 
 ## How I run the project locally
 
-I use Node.js 24 and npm. The local setup needs no external model, API key or paid database.
+I use Node.js 24, npm and the system `tar` command for the photo archive. The local setup needs no external model, API key or paid database.
 
 ```bash
 git clone https://github.com/Ganii1729/twiggy-genie.git
@@ -238,4 +244,4 @@ My hosting target is **31 January 2027**. Availability depends on the host and f
 
 I used the Twiggy Genie v1 catalogue and 40 sample intents supplied for India AI Open Round 2. I kept the original restaurant and dish IDs so each result can be traced back to the dataset.
 
-I built the interface with React, Lucide icons and DM Sans. I used AI tools to help with implementation, testing and the food images. The images illustrate cuisines and may differ from the exact dishes. [Dependency notices](https://github.com/Ganii1729/twiggy-genie/tree/main/notices) are included in the repository.
+I built the interface with React, Lucide icons and DM Sans. I used AI tools to help with implementation, testing and the food images. The images illustrate each dish and portion type. Actual plating, sides and ingredients can vary by kitchen. [Dependency notices](https://github.com/Ganii1729/twiggy-genie/tree/main/notices) are included in the repository.
