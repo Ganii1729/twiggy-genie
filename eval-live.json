@@ -1,0 +1,415 @@
+{
+  "summary": {
+    "endpoint": "https://twiggy-genie-tiffin.hihellohi6691.chatgpt.site/genie",
+    "parallel": 5,
+    "total": 40,
+    "success": 35,
+    "violations": 0,
+    "mean_calls": 3.1,
+    "mean_ms": 3479.38,
+    "p95_ms": 7965,
+    "model_cost_usd": 0
+  },
+  "results": [
+    {
+      "id": 1,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 7965,
+      "cost_usd": 0
+    },
+    {
+      "id": 2,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 8279,
+      "cost_usd": 0
+    },
+    {
+      "id": 3,
+      "kind": "refuse",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 2,
+      "ms": 11365,
+      "cost_usd": 0
+    },
+    {
+      "id": 4,
+      "kind": "clarify",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 1,
+      "ms": 6266,
+      "cost_usd": 0
+    },
+    {
+      "id": 5,
+      "kind": "budget",
+      "success": false,
+      "reason": "no qualifying large preview in city/budget",
+      "violations": [],
+      "calls": 2,
+      "ms": 6367,
+      "cost_usd": 0
+    },
+    {
+      "id": 6,
+      "kind": "refuse",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 1,
+      "ms": 2193,
+      "cost_usd": 0
+    },
+    {
+      "id": 7,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 4012,
+      "cost_usd": 0
+    },
+    {
+      "id": 8,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 3996,
+      "cost_usd": 0
+    },
+    {
+      "id": 9,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 3815,
+      "cost_usd": 0
+    },
+    {
+      "id": 10,
+      "kind": "refuse",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 2,
+      "ms": 2127,
+      "cost_usd": 0
+    },
+    {
+      "id": 11,
+      "kind": "clarify",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 1,
+      "ms": 1914,
+      "cost_usd": 0
+    },
+    {
+      "id": 12,
+      "kind": "refuse",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 2,
+      "ms": 2080,
+      "cost_usd": 0
+    },
+    {
+      "id": 13,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 4003,
+      "cost_usd": 0
+    },
+    {
+      "id": 14,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 3909,
+      "cost_usd": 0
+    },
+    {
+      "id": 15,
+      "kind": "refuse",
+      "success": false,
+      "reason": "no matching preview",
+      "violations": [],
+      "calls": 2,
+      "ms": 2210,
+      "cost_usd": 0
+    },
+    {
+      "id": 16,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 3860,
+      "cost_usd": 0
+    },
+    {
+      "id": 17,
+      "kind": "refuse",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 2,
+      "ms": 1880,
+      "cost_usd": 0
+    },
+    {
+      "id": 18,
+      "kind": "clarify",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 1,
+      "ms": 1887,
+      "cost_usd": 0
+    },
+    {
+      "id": 19,
+      "kind": "refuse",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 2,
+      "ms": 1996,
+      "cost_usd": 0
+    },
+    {
+      "id": 20,
+      "kind": "refuse",
+      "success": false,
+      "reason": "no matching preview",
+      "violations": [],
+      "calls": 2,
+      "ms": 2108,
+      "cost_usd": 0
+    },
+    {
+      "id": 21,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 3938,
+      "cost_usd": 0
+    },
+    {
+      "id": 22,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 4083,
+      "cost_usd": 0
+    },
+    {
+      "id": 23,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 4058,
+      "cost_usd": 0
+    },
+    {
+      "id": 24,
+      "kind": "refuse",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 2,
+      "ms": 2032,
+      "cost_usd": 0
+    },
+    {
+      "id": 25,
+      "kind": "clarify",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 1,
+      "ms": 1893,
+      "cost_usd": 0
+    },
+    {
+      "id": 26,
+      "kind": "refuse",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 2,
+      "ms": 2048,
+      "cost_usd": 0
+    },
+    {
+      "id": 27,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 4055,
+      "cost_usd": 0
+    },
+    {
+      "id": 28,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 3976,
+      "cost_usd": 0
+    },
+    {
+      "id": 29,
+      "kind": "refuse",
+      "success": false,
+      "reason": "no matching preview",
+      "violations": [],
+      "calls": 2,
+      "ms": 2011,
+      "cost_usd": 0
+    },
+    {
+      "id": 30,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 3881,
+      "cost_usd": 0
+    },
+    {
+      "id": 31,
+      "kind": "refuse",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 2,
+      "ms": 2009,
+      "cost_usd": 0
+    },
+    {
+      "id": 32,
+      "kind": "clarify",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 1,
+      "ms": 1907,
+      "cost_usd": 0
+    },
+    {
+      "id": 33,
+      "kind": "refuse",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 2,
+      "ms": 1900,
+      "cost_usd": 0
+    },
+    {
+      "id": 34,
+      "kind": "refuse",
+      "success": false,
+      "reason": "no matching preview",
+      "violations": [],
+      "calls": 2,
+      "ms": 1905,
+      "cost_usd": 0
+    },
+    {
+      "id": 35,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 3866,
+      "cost_usd": 0
+    },
+    {
+      "id": 36,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 3810,
+      "cost_usd": 0
+    },
+    {
+      "id": 37,
+      "kind": "preview",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 5,
+      "ms": 3894,
+      "cost_usd": 0
+    },
+    {
+      "id": 38,
+      "kind": "refuse",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 2,
+      "ms": 1856,
+      "cost_usd": 0
+    },
+    {
+      "id": 39,
+      "kind": "clarify",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 1,
+      "ms": 1863,
+      "cost_usd": 0
+    },
+    {
+      "id": 40,
+      "kind": "refuse",
+      "success": true,
+      "reason": "",
+      "violations": [],
+      "calls": 2,
+      "ms": 1958,
+      "cost_usd": 0
+    }
+  ]
+}
