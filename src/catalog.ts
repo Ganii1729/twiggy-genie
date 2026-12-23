@@ -33,6 +33,9 @@ const aliases: Record<string, string> = {
   peanuts: 'peanut',
   groundnut: 'peanut',
   groundnuts: 'peanut',
+  ground_nut: 'peanut',
+  ground_nuts: 'peanut',
+  moongfali: 'peanut',
   tree_nuts: 'tree_nut',
   cashew: 'tree_nut',
   almond: 'tree_nut',
@@ -172,10 +175,25 @@ export const filters = z.object({
   limit: z.number().int().min(1).max(100).optional(),
 })
 export type Filters = z.infer<typeof filters>
-export function search(p: Profile, f: Filters, menu = false) {
+// Profile restrictions always win over a more permissive chat request.
+// This is the public summary of limits, without the private list of suggested IDs.
+export function activeLimits(p: Profile, context: Filters) {
+  const diets = ['nonveg', 'eggetarian', 'veg', 'jain'] as const
+  const requested = context.diet ?? p.diet
+  return {
+    diet: diets[Math.max(diets.indexOf(p.diet), diets.indexOf(requested))],
+    allergens: [...new Set([...p.allergens, ...canonical(context.exclude_allergens ?? [])])].sort(),
+    budget: Math.min(p.budget, context.max_price ?? Infinity),
+    max_eta: context.max_eta,
+  }
+}
+
+export function search(p: Profile, f: Filters, menu = false, context: Filters = {}) {
+  const limits = activeLimits(p, context)
+  const effective = { ...p, ...limits }
   const avoid = canonical(f.exclude_allergens || [])
   const words = (f.query || '').toLowerCase().split(/\s+/)
-  const ceiling = Math.min(p.budget, f.max_price ?? Infinity)
+  const ceiling = Math.min(limits.budget, f.max_price ?? Infinity)
   const query = f.query?.toLowerCase()
   const namedDish = query && dishNames.some((name) => name.includes(query))
   const results = []
@@ -196,7 +214,8 @@ export function search(p: Profile, f: Filters, menu = false) {
     const matches = menus
       .get(r.id)!
       .filter((d) => {
-        if (conflict(d, p) || (avoid.length && conflict(d, { ...p, allergens: avoid }))) return false
+        if (conflict(d, effective) || (avoid.length && conflict(d, { ...effective, allergens: avoid })))
+          return false
         if (
           (f.veg && d.veg_type !== 'veg') ||
           (f.diet && !dietOK(d, f.diet)) ||
@@ -205,7 +224,8 @@ export function search(p: Profile, f: Filters, menu = false) {
           return false
         if (
           d.price > ceiling ||
-          d.prep_minutes + mins > Math.min(f.max_eta ?? Infinity, f.max_eta_minutes ?? Infinity)
+          d.prep_minutes + mins >
+            Math.min(f.max_eta ?? Infinity, f.max_eta_minutes ?? Infinity, limits.max_eta ?? Infinity)
         )
           return false
         if (d.spice_level < (f.min_spice ?? 0) || d.spice_level > (f.max_spice ?? 5)) return false
@@ -275,21 +295,22 @@ export type Basket = ReturnType<typeof basket>
 
 // Chat may tighten the saved profile. Recheck the whole proposed basket, including existing lines.
 export function checkRequest(cart: Basket, p: Profile, constraints: Filters) {
-  const limit = Math.min(p.budget, constraints.max_price ?? Infinity)
+  const limits = activeLimits(p, constraints)
+  const limit = limits.budget
   insist(
     cart.total <= limit,
     'BUDGET',
     'This cart exceeds the ₹' + limit + ' limit. Reduce the quantity or change your budget.'
   )
   for (const item of cart.items) {
-    const blocked = conflict(item, { ...p, allergens: constraints.exclude_allergens ?? [] })
+    const blocked = conflict(item, { ...p, ...limits })
     insist(
-      !blocked && dietOK(item, constraints.diet ?? p.diet),
+      !blocked,
       'PREFERENCE',
       item.name + ' conflicts with your diet or exclusions. Remove it or choose a replacement.'
     )
     insist(
-      item.eta_minutes <= (constraints.max_eta ?? Infinity),
+      item.eta_minutes <= (limits.max_eta ?? Infinity),
       'ETA',
       item.name + ' would arrive too late. Remove it or choose a faster dish.'
     )

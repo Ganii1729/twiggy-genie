@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { basket, insist, profile, restaurants, search } from './catalog.ts'
+import { activeLimits, basket, insist, profile, restaurants, search } from './catalog.ts'
 import { authenticate, nativeProfile, change, history, issue, throttle, type Env } from './store.ts'
 import { Toolbox, explain } from './tools.ts'
 import { agent } from './agent.ts'
@@ -98,10 +98,11 @@ async function serve(req: Request, env: Env) {
   const tools = new Toolbox(db, u)
   if (path === '/mcp' || path === '/api/mcp') return mcp(req, tools)
   if (method === 'GET') {
-    if (path === '/api/explore') return json(search(u.profile, { max_price: u.profile.budget }))
+    if (path === '/api/explore') return json(search(u.profile, {}, false, u.context))
     if (path === '/api/me')
       return json({
         profile: u.profile,
+        limits: activeLimits(u.profile, u.context),
         email: u.email,
         cart: basket(u.profile, u.cart),
         orders: await history(db, u),
@@ -161,6 +162,12 @@ async function serve(req: Request, env: Env) {
       await db.prepare('DELETE FROM sessions WHERE digest=?').bind(key).run()
       return json({ ok: true })
     }
+    if (path === '/api/chat/new') {
+      // Discard numbered answers and old approvals. Keep limits while their cart still exists.
+      const { suggestions, ...limits } = u.context
+      await change(db, u, { context: u.cart.length ? limits : {}, quote: null })
+      return json({ ok: true })
+    }
     if (path === '/api/chat') {
       const { message, confirmation_id } = z
         .object({
@@ -176,7 +183,11 @@ async function serve(req: Request, env: Env) {
           send('text', words.slice(i, i + 3).join(''))
           await sleep(27)
         }
-        send('done', { ...result, cart: basket(u.profile, u.cart) })
+        send('done', {
+          ...result,
+          cart: basket(u.profile, u.cart),
+          limits: activeLimits(u.profile, u.context),
+        })
       })
     }
     if (path === '/api/cart') return json(await tools.call('add_to_cart', await body()))

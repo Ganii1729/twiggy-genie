@@ -112,18 +112,40 @@ const synonyms: Record<string, string> = {
   ten: '10',
   couple: '2',
 }
+const tens: Record<string, number> = {
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
+}
 export function normalize(raw: string) {
   return raw
     .toLowerCase()
     .replace(/(\d),(\d{3})\b/g, '$1$2')
     .replace(/[-–_]/g, ' ')
     .replace(/\s+/g, ' ')
+    .replace(/\bno more than\b/g, 'at most')
+    .replace(/\bground nuts?\b/g, 'groundnut')
+    .replace(/\b(?:peanut|groundnut) butter\b/g, 'peanut')
     .replace(/\bchili paneer\b/g, 'chilli paneer')
     .replace(/[!?.]+$/, '')
     .trim()
     .replace(
       /\b(one|two|three|four|five|six|seven|eight|nine|ten|couple|ek|teen|chaar)\b|^do(?= (?:plate|dosa|biryani|paneer|samosa|idli))/g,
       (m) => synonyms[m]
+    )
+    .replace(
+      /\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)\b(?: ([1-9])\b)?/g,
+      (_, word, units) => String(tens[word] + Number(units ?? 0))
+    )
+    .replace(
+      /\b(\d+) (hundred|thousand)(?: (?:and )?(\d{1,2})\b(?!\s*(?:mins?|minutes?|portions?|plates?)))?/g,
+      (_, whole, scale, rest) =>
+        String(Number(whole) * (scale === 'hundred' ? 100 : 1000) + Number(rest ?? 0))
     )
     .replace(/\bbir(?:i?ya|ya)nis?\b|\bbriyanis?\b/g, 'biryani')
     .replace(/\b(?:veg|vegetable|vegetarian) biryani\b/g, 'veg dum biryani')
@@ -152,31 +174,61 @@ const knownAllergens: Record<string, RegExp> = {
   soy: /\bsoya?\b/,
   fish: /\bfish\b/,
 }
+// Read the list after each exclusion, stopping at the next request clause.
+// An unsupported ingredient anywhere in a list makes the entire request unverifiable.
+function exclusions(t: string) {
+  const avoid = new Set<string>()
+  let unknown = false
+  function record(word: string) {
+    if (/^nuts?$/.test(word)) {
+      avoid.add('peanut')
+      avoid.add('tree_nut')
+    } else if (word === 'seafood') {
+      avoid.add('fish')
+      avoid.add('shellfish')
+    } else {
+      const found = Object.entries(knownAllergens).find(([, re]) => re.test(word))
+      if (found) avoid.add(found[0])
+      else if (!['meat', 'spice'].includes(word)) unknown = true
+    }
+  }
+  for (const lead of t.matchAll(
+    /\b(?:no|without|avoid|exclude|allergic to|allergy to|intolerant to|bina)\s+/g
+  )) {
+    let tail = t.slice(lead.index + lead[0].length)
+    for (let i = 0; tail; i++) {
+      const item = tail.match(/^(?:any )?(tree nuts?|[a-z]+)\b/)
+      if (!item) break
+      const term = item[1]
+      if (
+        i &&
+        /^(?:i|im|i'm|my|please|can|also|order|get|give|show|find|make|keep|add|swap|change|switch|replace|need|want|just|something|under|in|within|less|budget|below|for|up|at|veg|vegetarian|jain|only|spicy|mild|no|without|avoid|exclude|allergic|not|a|an|the|must|deliver|ready|around|from|it|do|but|quick|fast|with)$/.test(
+          term
+        )
+      )
+        break
+      record(term)
+      const separator = tail
+        .slice(item[0].length)
+        .match(/^(?:\s*,\s*(?:(?:or|and)\s+)?|\s+(?:and|or|nor|aur|plus)\s+|\s*[/&+]\s*)/)
+      if (!separator) break
+      tail = tail.slice(item[0].length + separator[0].length)
+    }
+  }
+  for (const [, term] of t.matchAll(/\b(tree nuts?|[a-z]+) (?:free|allergy|intolerance|nahi)\b/g)) {
+    if (!/^(?:an|a|my)$/.test(term)) record(term)
+  }
+  return { avoid: [...avoid], unknown }
+}
 export function extract(t: string, p: Profile) {
   const f: Filters = {}
-  const listed = t.replace(
-    /,\s*(?=(?:peanuts?|groundnuts?|tree nuts?|nuts?|milk|soy|eggs?|gluten|dairy|fish|shellfish|wheat|cashews?|almonds?)\b)/g,
-    ' and '
-  )
-  const negative =
-    listed.match(
-      /(?:\b(?:no|without|avoid|exclude|allergic to|allergy to|intolerant to|strictly avoid|bina)\s+)[^,.]{1,90}/g
-    ) ?? []
-  const exclude = [
-    ...negative,
-    ...(t.match(/(?:tree nuts?|\w+)\s*(?:free|allergy|intoleran\w*|nahi)\b/g) ?? []),
-  ].join(' ')
-  const avoid = Object.entries(knownAllergens)
-    .filter(([, re]) => re.test(exclude))
-    .map(([a]) => a)
-  if (/\bseafood\b/.test(exclude)) avoid.push('fish', 'shellfish')
-  if (/\bnuts?\b/.test(exclude.replace(/\btree nuts?\b/g, ''))) avoid.push('peanut', 'tree_nut')
+  const { avoid, unknown } = exclusions(t)
   if (/\bvegan\b/.test(t)) avoid.push('egg', 'dairy')
   if (/\beggless\b/.test(t)) avoid.push('egg')
   if (avoid.length) f.exclude_allergens = [...new Set(avoid)]
   const currency =
     t.match(
-      /(?:under|below|less than|within|up to|upto|budget(?: of)?|max(?:imum)?|at most|cheaper than)\s*(?:rs\.?|₹|inr)?\s*(\d+)\b(?!\s*(?:min|minutes?))/
+      /(?:under|below|less than|within|up to|upto|budget(?: of| is)?|max(?:imum)?|at most|cheaper than)\s*(?:rs\.?|₹|inr)?\s*(\d+)\b(?!\s*(?:min|minutes?))/
     ) ?? t.match(/(?:₹|rs\.?|inr)\s*(\d+)\b|\b(\d+)\s*(?:rupees|bucks|rs|ke andar|se kam)/)
   if (currency) f.max_price = Number(currency[1] || currency[2])
   const eta = t.match(/(\d+)\s*(?:min(?:ute)?s?|mins?|minute mein)\b/)
@@ -232,22 +284,12 @@ export function extract(t: string, p: Profile) {
     )
   const unknownRestaurant =
     !r && /\bfrom\s+(?!(?:any|an? |the menu|my usual|nearby|here|anywhere)\b)[a-z]/.test(t)
-  const unsupportedExclusion =
-    /\b(?:no|without|avoid|allergic to|allergy to|intolerant to|exclude|bina) (?!nuts?\b|tree ?nuts?\b|walnuts?\b|pistachios?\b|hazelnuts?\b|seafood\b|peanuts?\b|groundnuts?\b|eggs?\b|(?:soya?|gluten|wheat|dairy|milk|lactose|shellfish|fish|shrimps?|prawns?|crab|almonds?|cashews?|spice|meat|moongfali)\b)\w+/.test(
-      t
-    )
-  // Do not turn an unrecognised "X-free" request into an unrestricted order.
-  const unverified = [...t.matchAll(/\b(tree nuts?|[a-z]+) (?:free|allergy|intolerance)\b/g)].some(
-    ([, term]) =>
-      !Object.values(knownAllergens).some((re) => re.test(term)) &&
-      !/^(nuts?|seafood|an|a|my)$/.test(term)
-  )
   const mismatch = /\bnon ?veg(?:etarian)?\b/.test(t) && p.diet !== 'nonveg'
   return {
     f,
     unsupported,
     unknownRestaurant,
-    unsupportedExclusion: unsupportedExclusion || unverified,
+    unsupportedExclusion: unknown,
     mismatch,
   }
 }

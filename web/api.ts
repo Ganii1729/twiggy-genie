@@ -1,4 +1,4 @@
-import type { Profile, Basket } from '../src/catalog'
+import type { Profile, Basket, activeLimits } from '../src/catalog'
 export type { Profile, Basket }
 export type Dish = Omit<Basket['items'][number], 'subtotal' | 'quantity'>
 export type Order = {
@@ -9,13 +9,15 @@ export type Order = {
   can_cancel: boolean
   next_update_at: number | null
 }
-export type User = { profile: Profile; email?: string; cart: Basket; orders: Order[] }
+export type Limits = ReturnType<typeof activeLimits>
+export type User = { profile: Profile; limits: Limits; email?: string; cart: Basket; orders: Order[] }
 export type Kitchen = { id: string; name: string; cuisine: string; rating: number; dishes: Dish[] }
 export type Turn = {
   message: string
   text: string
   events: { name: string; args: object; ms?: number; phase: string }[]
   kind?: string
+  limits?: Limits
   options?: Dish[]
   order?: Order
   preview?: { confirmation_id: string; cart: Basket }

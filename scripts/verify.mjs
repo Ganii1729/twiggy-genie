@@ -28,6 +28,7 @@ try {
   await requireSuccess('--test', 'tests/commerce.test.mjs')
   await requireSuccess('scripts/smoke.mjs')
   await requireSuccess('scripts/contract.mjs')
+  await requireSuccess('scripts/matrix.mjs')
 } finally {
   server.kill('SIGINT')
 }

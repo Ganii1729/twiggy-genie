@@ -1,10 +1,7 @@
 // Independent acceptance tests. Each case uses fresh accounts via the public token contract.
 import assert from 'node:assert/strict'
-import { Client } from '@modelcontextprotocol/sdk/client/index.js'
-import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js'
-import { base, fresh, request } from './http.mjs'
+import { endpoint, session } from './sdk-client.mjs'
 
-const endpoint = new URL(base + (process.env.MCP_PATH || '/mcp'))
 const cases = []
 const check = (name, run) => cases.push({ name, run })
 const expected = [
@@ -17,39 +14,6 @@ const expected = [
   'track_order',
   'cancel_order',
 ]
-
-async function session(profile, clients) {
-  const token = await fresh({ diet: 'veg', city: 'Bengaluru', budget: 500, allergens: [], ...profile })
-  const client = new Client({ name: 'twiggy-review', version: '1.0.0' })
-  clients.push(client)
-  await client.connect(
-    new StreamableHTTPClientTransport(endpoint, {
-      requestInit: { headers: { Authorization: 'Bearer ' + token } },
-    })
-  )
-  async function call(name, args = {}, reject) {
-    const reply = await client.callTool({ name, arguments: args })
-    if (reject) {
-      assert.equal(reply.isError, true, 'expected rejection for ' + name)
-      assert.match(reply.content[0].text, reject)
-      return
-    }
-    assert(
-      !reply.isError,
-      'unexpected failure in ' + name + ' ' + (reply.content[0]?.text ?? '').slice(0, 80)
-    )
-    return reply.structuredContent
-  }
-  return {
-    list: async () => (await client.listTools()).tools,
-    call,
-    cart: () => call('view_cart'),
-    add: (dish_id, quantity = 1, reject) => call('add_to_cart', { dish_id, quantity }, reject),
-    preview: () => call('preview_order'),
-    place: (confirmation_id, reject) => call('place_order', { confirmation_id }, reject),
-    orders: () => request('/api/orders', token),
-  }
-}
 
 check('Bearer authentication and eight typed tools', async (open) => {
   const res = await fetch(endpoint, {

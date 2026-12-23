@@ -196,7 +196,7 @@ export class Toolbox {
       switch (name) {
         case 'search_restaurants':
           result = {
-            restaurants: search(u.profile, a as Filters).map((r) => {
+            restaurants: search(u.profile, a as Filters, false, u.context).map((r) => {
               const dishes = r.dishes.slice(0, this.source === 'chat' ? 25 : 3)
               return {
                 ...r,
@@ -208,7 +208,7 @@ export class Toolbox {
           }
           break
         case 'get_menu':
-          result = search(u.profile, a as Filters, true)[0]
+          result = search(u.profile, a as Filters, true, u.context)[0]
           insist(result, 'RESTAURANT', 'Restaurant unavailable in this city.', 404)
           break
         case 'view_cart':

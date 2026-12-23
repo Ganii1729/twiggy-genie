@@ -41,6 +41,7 @@ import {
   boot,
   session,
   type User,
+  type Limits,
   type Kitchen,
   type Order,
   type Dish,
@@ -62,6 +63,24 @@ function name(d: Dish) {
   return d.name.replace(/ \((Combo|Regular|Large|Special)\)$/, '')
 }
 const money = (n: number) => '₹' + n.toLocaleString('en-IN')
+function CheckedLimits({ limits, total }: { limits: Limits; total: number }) {
+  const excluded = limits.allergens.map((a) => a.replace('_', ' ')).join(', ')
+  return (
+    <div className="reviewLimits" role="group" aria-label="Checks for this preview">
+      <ShieldCheck size={18} aria-hidden="true" />
+      <div>
+        <strong>
+          {money(limits.budget - total)} left of {money(limits.budget)}
+        </strong>
+        <div>
+          {diets[limits.diet]}
+          {limits.max_eta !== undefined && ' · Within ' + limits.max_eta + ' min'}
+        </div>
+        {excluded && <div>Excluded by menu tags · {excluded}</div>}
+      </div>
+    </div>
+  )
+}
 function Veg({ d }: { d: Dish }) {
   return (
     <span title={d.veg_type} className={'veg ' + d.veg_type}>
@@ -235,10 +254,22 @@ function App() {
     active = orders.find((o) => o.next_update_at)
   const count = cart?.items.reduce((s, d) => s + d.quantity, 0) ?? 0
   const err = (e: unknown) => warn(e instanceof Error ? e.message : 'Unable to connect.')
+  const menuKey = useRef('')
   async function sync(full = false) {
     const next: User = await boot()
+    const key = JSON.stringify([next.profile.city, next.profile.lat, next.profile.lng, next.limits])
     setUser(next)
-    if (full) setKitchens(await api('explore'))
+    if (full || key !== menuKey.current) {
+      menuKey.current = key
+      setKitchens([])
+      try {
+        const rows = await api('explore')
+        if (key === menuKey.current) setKitchens(rows)
+      } catch (error) {
+        if (key === menuKey.current) menuKey.current = ''
+        throw error
+      }
+    }
   }
   useEffect(() => {
     sync(true)
@@ -379,7 +410,10 @@ function App() {
       const next = await api('cart', { dish_id: d.id, quantity, mode })
       setUser((u) => u && { ...u, cart: next })
       approve(undefined)
-      if (!next.items.length) invite('')
+      if (!next.items.length) {
+        invite('')
+        await sync()
+      }
       if (modal === 'Dish') open('')
     })
   }
@@ -649,21 +683,28 @@ function App() {
             Edit
           </button>
         </div>
-        {p && (
+        {user?.limits && (
           <div className="values">
             <span>
               <Leaf />
-              {diets[p.diet]}
+              {diets[user.limits.diet]}
             </span>
-            <span>{money(p.budget)} budget</span>
-            {p.allergens.map((a) => (
+            <span>{money(user.limits.budget)} budget</span>
+            {user.limits.max_eta !== undefined && <span>Within {user.limits.max_eta} min</span>}
+            {user.limits.allergens.map((a) => (
               <span key={a}>No {a.replace('_', ' ')}</span>
             ))}
           </div>
         )}
         <div className="shield">
           <ShieldCheck />
-          Genie checks your diet and allergens before adding dishes.
+          {user &&
+          (user.limits.budget < user.profile.budget ||
+            user.limits.diet !== user.profile.diet ||
+            user.limits.max_eta !== undefined ||
+            user.limits.allergens.length > user.profile.allergens.length)
+            ? 'Chat limits apply to this cart. Your saved profile stays the same.'
+            : 'Genie checks your diet and allergens before adding dishes.'}
         </div>
       </section>
     </>
@@ -776,11 +817,15 @@ function App() {
                   <button
                     className="link row"
                     disabled={busy}
-                    onClick={() => {
-                      update([])
-                      approve(undefined)
-                      track(undefined)
-                    }}
+                    onClick={() =>
+                      run(async () => {
+                        await api('chat/new', {})
+                        update([])
+                        approve(undefined)
+                        track(undefined)
+                        await sync()
+                      })
+                    }
                   >
                     <RefreshCw />
                     New chat
@@ -811,6 +856,9 @@ function App() {
                           </details>
                         )}
                         <div>{t.text || 'Thinking…'}</div>
+                        {t.preview && t.limits && pending === t.preview.confirmation_id && (
+                          <CheckedLimits limits={t.limits} total={t.preview.cart.total} />
+                        )}
                         {t.options?.map((d, index) => (
                           <button className="option" key={d.id} onClick={() => show(d)}>
                             <DishPhoto dish={d} small />

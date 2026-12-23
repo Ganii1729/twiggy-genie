@@ -18,7 +18,8 @@
     "local": "npm run build && node scripts/serve.mjs",
     "verify": "npm run check && node scripts/verify.mjs",
     "demo:login": "node scripts/demo-login.mjs",
-    "test:mcp": "node scripts/contract.mjs"
+    "test:mcp": "node scripts/contract.mjs",
+    "test:matrix": "node scripts/matrix.mjs"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^5.2.5",

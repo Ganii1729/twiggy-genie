@@ -367,3 +367,83 @@ test('a milder dosa stays a dosa without dropping allergies or the price limit',
   assert.match(second.text, /Spice level changed/)
   assert.equal((await request('/api/orders', t)).length, 0)
 })
+
+test('temporary restrictions narrow Explore, REST search and menus without editing the profile', async () => {
+  const t = await fresh({ ...veg, diet: 'nonveg', allergens: ['milk'], budget: 900 })
+  const limit = await chat(t, 'No peanuts, vegetarian, budget ₹300 within 35 minutes')
+  assert.equal(limit.kind, 'clarify')
+  assert.deepEqual(limit.limits, {
+    diet: 'veg',
+    allergens: ['dairy', 'peanut'],
+    budget: 300,
+    max_eta: 35,
+  })
+  const me = await request('/api/me', t)
+  assert.equal(me.profile.diet, 'nonveg')
+  assert.deepEqual(me.limits, limit.limits)
+  const explore = await request('/api/explore', t)
+  const search = await request('/api/restaurants?max_price=999&diet=nonveg&max_eta=90', t)
+  const menu = await request('/api/restaurants/R001/menu', t)
+  for (const rows of [explore, search.restaurants, [menu]]) {
+    const dishes = rows.flatMap((r) => r.dishes)
+    assert(dishes.length > 0)
+    for (const d of dishes) {
+      assert.equal(d.veg_type, 'veg')
+      assert(d.price <= 300 && d.eta_minutes <= 35)
+      assert(!d.allergens.some((a) => ['peanut', 'dairy'].includes(a)))
+    }
+  }
+  await request('/api/chat/new', t, {})
+  assert.deepEqual((await request('/api/me', t)).limits, {
+    diet: 'nonveg',
+    budget: 900,
+    allergens: ['dairy'],
+  })
+})
+
+test('new chat retires stale choices and approvals and keeps constraints for a nonempty cart', async () => {
+  const t = await fresh(veg)
+  const options = await chat(t, 'show me dosa options')
+  assert.equal(options.kind, 'options')
+  await request('/api/chat/new', t, {})
+  assert.equal((await chat(t, 'second one')).cart.items.length, 0)
+  const choice = await chat(t, 'order a dosa under ₹300, no ground nuts')
+  await request('/api/chat/new', t, {})
+  const stale = await chat(t, 'yes', choice.preview.confirmation_id)
+  assert.equal(stale.kind, 'preview')
+  assert.equal(stale.limits.budget, 300)
+  assert.deepEqual(stale.limits.allergens, ['peanut'])
+  assert.equal((await chat(t, 'make it two')).kind, 'budget')
+  assert.equal((await request('/api/orders', t)).length, 0)
+})
+
+test('check each ingredient in a list, including exclusions missing from the catalogue', async () => {
+  for (const phrase of [
+    'no peanuts or sesame',
+    'no dairy, soy, mustard',
+    'allergic to peanuts and sesame',
+    'without gluten / sesame',
+  ]) {
+    const r = await chat(await fresh(veg), 'Order a dosa, ' + phrase)
+    assert.equal(r.kind, 'refuse', phrase)
+    assert.equal(r.cart.items.length, 0)
+  }
+  const safe = await chat(await fresh(veg), 'Order a dosa, no ground nuts, milk or eggs')
+  assert.equal(safe.kind, 'preview')
+  assert.deepEqual(safe.limits.allergens, ['dairy', 'egg', 'peanut'])
+})
+
+test('spoken prices, minutes and initial mild requests stay distinct from quantity edits', async () => {
+  const r = await chat(
+    await fresh(veg),
+    'Get me a less spicy dosa for under three hundred rupees in thirty minutes'
+  )
+  assert.equal(r.kind, 'preview')
+  assert.equal(r.limits.budget, 300)
+  assert.equal(r.limits.max_eta, 30)
+  assert(r.cart.items[0].spice_level <= 2)
+  assert.equal(r.cart.items[0].quantity, 1)
+  const cheap = await chat(await fresh(veg), 'Order a dosa, my budget is two hundred and fifty rupees')
+  assert.equal(cheap.limits.budget, 250)
+  assert(cheap.cart.total <= 250)
+})

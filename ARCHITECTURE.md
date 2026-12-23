@@ -96,13 +96,17 @@ A vague request or a quantity without a target gets one question. A specific una
 
 I store temporary restrictions and the IDs of the last numbered choices in the user row’s `context` JSON. A preference such as “no peanuts” can narrow the next search without adding food. The next selection uses the ID that was shown. Once the suggestions are consumed or another ordinary search replaces them, an ordinal cannot replay that selection.
 
+I compute the active diet, excluded allergens, budget and deadline in `activeLimits`. The stricter diet wins, the exclusion set is the union, and the lower spending cap wins. Search, menu, Explore and validation read this same combination. A menu price is for one portion. Checkout validates the total for all lines. The chat preview shows the remaining amount after subtracting the full basket.
+
+`GET /api/me` and the final chat event return the active limits separately from the saved profile. The UI refreshes its menu when the city, coordinates or limits change. A new chat clears pending approval and the list of options on the server. If the cart is empty it also drops temporary restrictions.
+
 I parse constraints before applying quantity edits and swaps. Each add, preview and checkout validates the proposed basket against the saved profile and active cart limits. I allow removals so a person can resolve an existing conflict. Emptying the cart, saving a profile or completing checkout clears the temporary restrictions. Profile restrictions remain in force until the user changes the profile.
 
 The feedback controls send the same messages as typed chat. Lower price and faster delivery look for a strictly better offer on the same base dish. Less spicy looks for a lower spice level within the dish family unless I name a replacement. A savoury dish stays savoury when I use the adjustment buttons. Different dish excludes all portions of the original dish. A failed search leaves the cart intact. Any new chat turn other than approval closes the old approval window.
 
 ### Verification boundaries
 
-I use three separate checks. The commerce suite tests catalogue rules and state transitions. The SDK suite exercises public authentication, validation and order operations through HTTP. The sample evaluator creates fresh profiles, streams chat, reads the saved cart independently and checks it against the catalogue. Where an order is expected and feasible it confirms the preview and compares the persisted snapshot. Object keys can arrive in different orders, so the comparison checks values recursively.
+I use three separate checks. The commerce suite tests catalogue rules and state transitions. The SDK suite exercises public authentication, validation and order operations through HTTP. The cross-city SDK suite uses the original catalogue as its comparison source for all 24 city and diet combinations. It inspects eight injected menus and stops at preview. The sample evaluator creates fresh profiles, streams chat, reads the saved cart independently and checks it against the catalogue. Where an order is expected and feasible it confirms the preview and compares the persisted snapshot. Object keys can arrive in different orders, so the comparison checks values recursively.
 
 ## Group ordering
 

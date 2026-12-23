@@ -136,9 +136,10 @@ async function plan(tools: Toolbox, message: string, confirmation?: string) {
     return reply('updated', 'Your cart is empty.')
   }
   const swap =
-    /\b(swap|replace|switch|instead|less spicy|milder|more spicy|spicier|cheaper|faster|something else|another dish|different dish)\b/.test(
+    /\b(swap|replace|switch|instead|cheaper|faster|something else|another dish|different dish)\b/.test(
       t
-    )
+    ) ||
+    (cart.items.length > 0 && /\b(less spicy|milder|more spicy|spicier)\b/.test(t))
   const remove = /^(?:please )?(remove|delete|drop|take out)\b/.test(t)
   const edit =
     /^(?:please )?(?:make (?:it|that|them)|change (?:it|quantity)|set (?:it|quantity)|double|reduce to|increase to|just \d+|\d+$)/.test(
