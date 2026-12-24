@@ -77,6 +77,9 @@ I set the guest profile to vegetarian, with a ₹500 budget in Bengaluru. In **P
 
 | Feature | How I use it |
 | --- | --- |
+| Genie’s picks | I can switch between suggestions for the time of day, the fastest options and the lowest prices. |
+| Explore | I can sort by price, time or rating, filter for 30 minutes or less and use **Fits my cart** to see additions from the same kitchen within my remaining budget. |
+| Order preview | I can see each portion, price, delivery address, ETA and time left to approve. When time runs out I can refresh the preview without rebuilding my cart. |
 | Follow-up edits | I can say “swap the paneer for something less spicy” or change a quantity without repeating the whole request. |
 | Check my limits | When I ask for “a spicy dosa under ₹300 in 30 minutes, no peanuts”, I can see the vegetarian filter, excluded menu tags, deadline and ₹28 left on a ₹272 preview. Explore applies the same limits. |
 | New chat | I can discard old choices and pending approvals. If the cart still has food, Genie keeps its restrictions until I empty it, finish checkout or save a new profile. |
@@ -103,9 +106,15 @@ I gave each of the 230 distinct names in the catalogue its own image, including 
 
 I keep the 230 WebPs in `web/dishes.tar.gz`. My build unpacks them into `dist/web/dishes` and bundles them in the Worker. The browser loads individual images as I scroll. My tests check every image URL, verify that the 230 files are distinct and check that the restaurant selector keeps the right offer for an existing cart.
 
+### What I changed to make the home screen lighter
+
+I used to fetch the full eligible menu on every new visit. I now return a guest session, an empty cart and three short lists of suggestions in one response. I fetch the full list only when I open Explore. On smaller screens I moved the cart to the header so it leaves the dish controls accessible.
+
+I measured both paths using `npm run bench:home` with the same vegetarian Bengaluru profile and ₹500 budget. The guest flow went from **3 API calls to 1**. In my local run the uncompressed JSON went from **106,479 bytes to 3,939 bytes** (96.3% smaller). The selected dishes vary with the time of day. This comparison excludes HTML, JavaScript, styles, fonts, photos and HTTP headers. I measure response size separately from page load time.
+
 ## What my tests showed
 
-On 23 December 2026, I ran all 40 supplied cases locally and against the public demo. They contain 13 distinct request texts repeated across different profiles. I created a new account for each case and ran one case at a time locally and five at a time online.
+On 24 December 2026, I ran all 40 supplied cases locally and against the public demo. They contain 13 distinct request texts repeated across different profiles. I created a new account for each case and ran one case at a time locally and five at a time online.
 
 | Metric | [Local run](https://github.com/Ganii1729/twiggy-genie/blob/main/eval-results.json) | [Public demo](https://github.com/Ganii1729/twiggy-genie/blob/main/eval-live.json) |
 | --- | ---: | ---: |
@@ -113,8 +122,8 @@ On 23 December 2026, I ran all 40 supplied cases locally and against the public 
 | Strict task successes | 35/40 (87.5%) | 35/40 (87.5%) |
 | Measured constraint violations | 0 | 0 |
 | Mean tool calls per case | 3.10 | 3.10 |
-| Mean elapsed time | 232.82 ms | 1,950.75 ms |
-| 95th percentile elapsed time | 383 ms | 6,992 ms |
+| Mean elapsed time | 243.32 ms | 1,631.42 ms |
+| 95th percentile elapsed time | 391 ms | 3,969 ms |
 | Model inference cost | $0 | $0 |
 | Tools tested with the official MCP SDK | 8/8 | 8/8 |
 | Independent MCP scenarios | 15/15 | 15/15 |
@@ -123,11 +132,13 @@ On 23 December 2026, I ran all 40 supplied cases locally and against the public 
 
 I measured elapsed time from account creation through chat streaming and independent checks of the cart or order, including a confirmation turn when the case called for one. I counted each tool call when it started, including failed calls. Setup and verification HTTP requests only count toward elapsed time. The public run includes network round trips.
 
-All **30 automated tests** passed locally. My [15 independent MCP checks](scripts/contract.mjs) use the official SDK and fresh bearer accounts. They cover all four diets, allergen aliases, an injected restaurant, filter combinations, closed kitchens, account isolation, stale approvals and the difference between ₹2,000 and ₹2,058. I also checked sign-up, login, logout, the ₹2,058 confirmation challenge, all eight MCP tools and the full delivery stream on the public deployment. These results cover the published cases and my own checks. The judges’ hidden tests are separate.
+All **34 automated tests** passed locally. My [15 independent MCP checks](scripts/contract.mjs) use the official SDK and fresh bearer accounts. They cover all four diets, allergen aliases, an injected restaurant, filter combinations, closed kitchens, account isolation, stale approvals and the difference between ₹2,000 and ₹2,058. I also checked sign-up, login, logout, the ₹2,058 confirmation challenge, all eight MCP tools and the full delivery stream on the public deployment. These results cover the published cases and my own checks. The judges’ hidden tests are separate.
 
 I added a second [cross-city SDK suite](scripts/matrix.mjs). It starts 24 independent accounts across six cities and four diets and checks search, menu, add and preview against the original JSON. It also reads all eight menus with injected descriptions, checks the preview address and verifies that no order exists before approval. I report this coverage separately from the sample-intent score.
 
 ### What I changed after testing
+
+When I tried “make it two” after a ₹272 preview, the server blocked the extra dosa but the old chat message still asked me to confirm. I now mark previous previews as inactive and explain the edit in rupees. In this case the new total would be ₹544, which is ₹244 over the ₹300 limit. My regression test also reuses the old ID to make sure Genie asks for a fresh review and creates no order.
 
 I started with a Bengaluru non-vegetarian profile and a ₹900 budget, then asked for vegetarian food under ₹300 with no peanuts. Explore still offered 241 incompatible items out of 450. I made the menu, search, Explore and checkout use the same temporary restrictions. My repeat check returned 209 eligible items and zero mismatches. The original saved profile stayed intact. Adding a 30-minute deadline in the browser gave me 42 grouped offers. All 42 displayed prices and ETAs met the two limits.
 
@@ -182,6 +193,7 @@ npm test
 npm run smoke
 npm run test:mcp
 npm run test:matrix
+npm run bench:home
 npm run eval
 node scripts/lifecycle.mjs
 ```
@@ -190,11 +202,12 @@ node scripts/lifecycle.mjs
 - `npm run smoke` connects through the official MCP TypeScript SDK.
 - `npm run test:mcp` runs my independent acceptance checks with fresh test accounts.
 - `npm run test:matrix` runs 24 city and diet combinations and checks the eight injected menus.
+- `npm run bench:home` compares two fresh guest sessions and reports request counts, response sizes and elapsed time.
 - `npm run demo:login` creates and verifies a new test login on the selected server.
 - `npm run eval` runs the supplied intents and overwrites `eval-results.json` by default.
 - `node scripts/lifecycle.mjs` follows the simulated delivery for about 80 seconds.
 
-For a single automated check, I stop the local server so port 8787 is free and run `npm run verify`. It checks types, builds the project, starts a temporary database, runs the test suite, SDK smoke check and both MCP suites, then shuts down.
+For a single automated check, I stop the local server so port 8787 is free and run `npm run verify`. It checks types, builds the project, starts a temporary database, runs the test suite, SDK smoke check, both MCP suites and the guest startup comparison, then shuts down.
 
 ## How I connect an MCP client
 
@@ -272,6 +285,7 @@ I use the authenticated session to identify the owner of each cart and order. Si
 | Method and path | Purpose |
 | --- | --- |
 | `POST /api/eval/token` | Create an isolated guest and return a bearer token |
+| `POST /api/start`, `GET /api/me?home=1` | Start a guest session or fetch a signed-in session with ranked suggestions |
 | `POST /api/chat/new` | Retire pending approval and numbered choices, keeping any existing cart |
 | `POST /api/signup`, `POST /api/login`, `POST /api/logout` | Create an account, start a session or revoke it |
 | `GET /api/me`, `PUT /api/profile` | Read account state or replace preferences and reset the cart |
@@ -305,6 +319,7 @@ My hosting target is **31 January 2027**. Availability depends on the host and f
 | 22 Dec 2026 | Image generation and Codex | I used generated meal illustrations for the 230 full dish names. The automated checks verify distinct files and working URLs. The pictures illustrate the dishes and portions. |
 | 22 Dec 2026 | ChatGPT and Codex | I used AI assistance for the documentation, live testing, review of failed cases and follow-up fixes. I kept the five unfulfilled sample requests in the published results. |
 | 23 Dec 2026 | ChatGPT and Codex | I used AI assistance to compare Explore with checkout, fix mixed exclusion lists and spoken amounts, show active limits in previews and test the public MCP server across all cities and diets. |
+| 24 Dec 2026 | ChatGPT and Codex | I used AI assistance to reduce startup requests, add ranked picks and filters, redesign the cart preview and test the new guest flow against the existing menu. |
 
 Genie itself uses local code for parsing and ranking. The chat sends no requests to a hosted language model.
 

@@ -10,7 +10,15 @@ export type Order = {
   next_update_at: number | null
 }
 export type Limits = ReturnType<typeof activeLimits>
-export type User = { profile: Profile; limits: Limits; email?: string; cart: Basket; orders: Order[] }
+export type Home = Record<'recommended' | 'fastest' | 'value', Dish[]>
+export type User = {
+  home: Home
+  profile: Profile
+  limits: Limits
+  email?: string
+  cart: Basket
+  orders: Order[]
+}
 export type Kitchen = { id: string; name: string; cuisine: string; rating: number; dishes: Dish[] }
 export type Turn = {
   message: string
@@ -20,7 +28,7 @@ export type Turn = {
   limits?: Limits
   options?: Dish[]
   order?: Order
-  preview?: { confirmation_id: string; cart: Basket }
+  preview?: { confirmation_id: string; expires_at: number; cart: Basket }
 }
 export const mount =
   location.pathname.startsWith('/genie') || location.hostname.endsWith('.chatgpt.site') ? '/genie' : ''
@@ -54,18 +62,21 @@ async function fetchAPI(
 export async function api(path: string, body?: object, method?: string): Promise<any> {
   return (await fetchAPI(path, body, method)).json()
 }
-export async function boot() {
+export async function boot(): Promise<User> {
   if (token) {
     try {
-      return await api('me')
+      return await api('me?home=1')
     } catch (e) {
       if ((e as { status: number }).status !== 401) throw e
     }
   }
-  session(
-    (await api('eval/token', { diet: 'veg', city: 'Bengaluru', allergens: [], budget: 500 })).token
-  )
-  return api('me')
+  session()
+  const { token: issued, user } = await api('start', {})
+  session(issued)
+  return user
+}
+export async function loadMenu(signal: AbortSignal): Promise<Kitchen[]> {
+  return (await fetchAPI('explore', undefined, 'GET', signal)).json()
 }
 export async function events(
   path: string,

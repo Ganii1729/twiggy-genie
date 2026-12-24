@@ -5,6 +5,7 @@ import { Toolbox, explain } from './tools.ts'
 import { agent } from './agent.ts'
 import { mcp } from './mcp.ts'
 import { share, contribute } from './groups.ts'
+import { homePicks } from './recommendations.ts'
 import { asset } from './assets.ts'
 
 declare const HOSTED_IDENTITY: boolean
@@ -78,8 +79,27 @@ async function serve(req: Request, env: Env) {
       throw new SyntaxError('Bad JSON')
     }
   }
-  if (method === 'POST' && ['/api/eval/token', '/api/signup', '/api/login'].includes(path)) {
+  if (
+    method === 'POST' &&
+    ['/api/eval/token', '/api/signup', '/api/login', '/api/start'].includes(path)
+  ) {
     await throttle(db, 'issue:' + (req.headers.get('CF-Connecting-IP') || 'local'), 240)
+    if (path === '/api/start') {
+      // A fresh guest has no orders, saved choices or existing basket to load.
+      const p = profile(await body())
+      const { token } = await issue(db, 'token', p)
+      return json({
+        token,
+        user: {
+          profile: p,
+          limits: activeLimits(p, {}),
+          email: null,
+          cart: basket(p, []),
+          orders: [],
+          home: homePicks(p, {}),
+        },
+      })
+    }
     return json(await issue(db, path.split('/').pop()!, await body()))
   }
   // The native connector is authenticated by the hosting gateway.
@@ -101,6 +121,7 @@ async function serve(req: Request, env: Env) {
     if (path === '/api/explore') return json(search(u.profile, {}, false, u.context))
     if (path === '/api/me')
       return json({
+        ...(url.searchParams.get('home') === '1' ? { home: homePicks(u.profile, u.context) } : {}),
         profile: u.profile,
         limits: activeLimits(u.profile, u.context),
         email: u.email,

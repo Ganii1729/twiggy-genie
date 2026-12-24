@@ -27,6 +27,7 @@ The Worker serves the UI and the APIs at one origin. Each request authenticates 
 | Module | Responsibility |
 | --- | --- |
 | src/catalog.ts | Normalise profiles, index by ID, filter, calculate ETA and price an entire cart |
+| src/recommendations.ts | Rank eligible offers by time of day, price or ETA and remove repeated portion variants |
 | src/store.ts | Authenticate, check revisions, persist previews, commit orders and derive status |
 | src/tools.ts | Define Zod schemas, reject extra inputs, dispatch operations and validate results |
 | src/mcp.ts | Stateless Streamable HTTP, JSON-RPC negotiation and structured tool results |
@@ -35,7 +36,16 @@ The Worker serves the UI and the APIs at one origin. Each request authenticates 
 | src/groups.ts | Give friends restricted, expiring permission to add a dish |
 | src/server.ts | HTTP routing, access checks, SSE events and error mapping |
 | web/api.ts, web/main.tsx, web/art.tsx | Session transport, screens, cart, voice and illustrations |
+| web/checkout.tsx | Show the current preview, approval step and expiry countdown |
 | db/schema.ts, drizzle/ | Schema and versioned SQLite migrations |
+
+## Home and menu loading
+
+I use `POST /api/start` for a fresh browser guest. The server creates the same kind of isolated session as `POST /api/eval/token` and adds an empty basket, active limits and at most four suggestions for each of three rankings. Existing sessions use `GET /api/me?home=1`. The evaluation endpoint still returns only a token.
+
+I rank only eligible open offers. For the personalised row I consider the hour in India, rating, price and ETA, then favour different cuisines and skip repeated portion variants. The other rows put the shortest ETA or the lowest price first. A change of tab on the home page needs no network request.
+
+The first visit to Explore costs an extra request. I keep its results in memory for the current city, coordinates and active limits, abort abandoned requests and reset the menu on account changes. I group the offers by full dish name and restaurant and render them in batches of 12. The optional cart filter checks the current kitchen and remaining budget. The server still validates each edit. The chat stream returns the updated cart, so routine replies need no follow-up account request.
 
 ## Safety boundaries
 
@@ -61,7 +71,7 @@ flowchart TD
 
 A user row holds at most one quote. Revision changes make stale writers fail. A second preview supersedes the first one. Cart edits invalidate the ID. The final D1 batch inserts only if the user, revision, ID and database-clock expiry match. It consumes the cart only if the new order exists. The loser of a simultaneous checkout cannot insert another order.
 
-The chat UI echoes the ID it actually displayed with the next explicit approval. It will redisplay a preview if the ID is missing. A chat quote cannot be redeemed by an unrelated MCP session flow. An external assistant must collect human consent before calling `place_order`. The server can verify possession of a fresh ID and enforce the extra step. It cannot tell whether an independent client actually asked its human.
+The countdown uses the server's expiry timestamp. Refreshing an expired preview asks the server for a new ID and still requires approval. The chat UI echoes the ID it actually displayed with the next explicit approval. It will redisplay a preview if the ID is missing. A chat quote cannot be redeemed by an unrelated MCP session flow. An external assistant must collect human consent before calling `place_order`. The server can verify possession of a fresh ID and enforce the extra step. It cannot tell whether an independent client actually asked its human.
 
 ## Data model and timing
 
@@ -98,7 +108,7 @@ I store temporary restrictions and the IDs of the last numbered choices in the u
 
 I compute the active diet, excluded allergens, budget and deadline in `activeLimits`. The stricter diet wins, the exclusion set is the union, and the lower spending cap wins. Search, menu, Explore and validation read this same combination. A menu price is for one portion. Checkout validates the total for all lines. The chat preview shows the remaining amount after subtracting the full basket.
 
-`GET /api/me` and the final chat event return the active limits separately from the saved profile. The UI refreshes its menu when the city, coordinates or limits change. A new chat clears pending approval and the list of options on the server. If the cart is empty it also drops temporary restrictions.
+`GET /api/me` and the final chat event return the active limits separately from the saved profile. Changing the city, coordinates or limits invalidates the current menu. A new chat clears pending approval and the list of options on the server. If the cart is empty it also drops temporary restrictions.
 
 I parse constraints before applying quantity edits and swaps. Each add, preview and checkout validates the proposed basket against the saved profile and active cart limits. I allow removals so a person can resolve an existing conflict. Emptying the cart, saving a profile or completing checkout clears the temporary restrictions. Profile restrictions remain in force until the user changes the profile.
 

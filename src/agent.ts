@@ -217,10 +217,11 @@ async function plan(tools: Toolbox, message: string, confirmation?: string) {
     return ask('Which dish would you like me to ' + (swap ? 'swap' : remove ? 'remove' : 'change') + '?')
   if ((edit || remove) && target && !swap) {
     const n = remove ? 0 : /double/.test(t) ? target.quantity * 2 : count
-    if (cart.total - target.subtotal + target.price * n > limit && !remove)
+    const proposed = cart.total - target.subtotal + target.price * n
+    if (!remove && proposed > limit)
       return reply(
         'budget',
-        'That quantity exceeds your ₹' + limit + ' limit. I kept your cart unchanged.'
+        `That would cost ₹${proposed}, which is ₹${proposed - limit} over your ₹${limit} limit. I kept your cart at ₹${cart.total}.`
       )
     const updated = await tools.call(
       'add_to_cart',

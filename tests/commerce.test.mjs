@@ -447,3 +447,85 @@ test('spoken prices, minutes and initial mild requests stay distinct from quanti
   assert.equal(cheap.limits.budget, 250)
   assert(cheap.cart.total <= 250)
 })
+
+test('one guest response supplies the real session, basket and compatible home picks', async () => {
+  const defaults = { diet: 'veg', allergens: ['peanuts'], budget: 300, city: 'Bengaluru' }
+  const { token, user } = await request('/api/start', null, defaults)
+  const stored = await request('/api/me?home=1', token)
+  assert.deepEqual(stored.profile, user.profile)
+  assert.deepEqual(stored.cart, user.cart)
+  assert.deepEqual(stored.limits, user.limits)
+  assert.equal(user.cart.total, 0)
+  assert.deepEqual(user.orders, [])
+  assert(!JSON.stringify(user).includes(token))
+  const menu = (await request('/api/explore', token)).flatMap((r) => r.dishes)
+  for (const row of Object.values(user.home)) {
+    assert.equal(row.length, 4)
+    assert.equal(new Set(row.map((d) => d.name.split(' (')[0])).size, row.length)
+    for (const dish of row) {
+      assert.equal(dish.veg_type, 'veg')
+      assert(dish.price <= 300 && !dish.allergens.includes('peanut'))
+      assert.deepEqual(
+        dish,
+        menu.find((d) => d.id === dish.id)
+      )
+    }
+  }
+  assert.equal(user.home.fastest[0].eta_minutes, Math.min(...menu.map((d) => d.eta_minutes)))
+  assert.equal(user.home.value[0].price, Math.min(...menu.map((d) => d.price)))
+  const first = user.home.recommended[0]
+  await add(token, first.id)
+  assert.equal((await request('/api/cart', token)).items[0].id, first.id)
+  // Contest endpoint must keep its exact minimal response shape.
+  assert.deepEqual(Object.keys(await request('/api/eval/token', null, defaults)), ['token'])
+})
+
+test('home and Explore honour active limits and return an empty list when nothing fits', async () => {
+  const t = await fresh({ ...veg, diet: 'nonveg', budget: 1000 })
+  await chat(t, 'Vegetarian, no dairy or peanuts, budget ₹300 in 30 minutes')
+  const { home } = await request('/api/me?home=1', t)
+  assert(home.recommended.length)
+  for (const d of Object.values(home).flat()) {
+    assert(d.eta_minutes <= 30 && d.price <= 300 && d.veg_type === 'veg')
+    assert(!d.allergens.some((x) => ['dairy', 'peanut'].includes(x)))
+  }
+  const empty = await request('/api/start', null, { budget: 1 })
+  assert.deepEqual(empty.user.home, { recommended: [], fastest: [], value: [] })
+  await request('/api/start', null, { allergens: ['sesame'] }, 'POST', 400)
+})
+
+test('ranking selects the matching offer and preserves existing lines', async () => {
+  const { groupOffers } = await import('../web/dish-photo.ts')
+  const slow = {
+    name: 'Masala Dosa',
+    id: 'D0001',
+    restaurant_id: 'R001',
+    price: 120,
+    rating: 4.1,
+    eta_minutes: 36,
+  }
+  const fast = { ...slow, id: 'D0002', restaurant_id: 'R002', price: 175, eta_minutes: 20, rating: 4.6 }
+  const best = { ...slow, id: 'D0003', restaurant_id: 'R002', price: 205, eta_minutes: 24, rating: 4.9 }
+  const other = { ...slow, id: 'D0004', name: 'Idli Sambar', price: 140, eta_minutes: 21, rating: 4.4 }
+  const rows = [other, slow, fast, best]
+  assert.equal(groupOffers(rows, [], 'fastest')[0][0].id, fast.id)
+  assert.equal(groupOffers(rows, [], 'rating')[0][0].id, best.id)
+  assert.equal(groupOffers(rows, [], 'value')[0][0].id, slow.id)
+  assert.equal(groupOffers([slow, fast, best], [fast], 'rating')[0][0].id, fast.id)
+  assert.equal(groupOffers([slow, fast, best], [other], 'fastest')[0][0].id, slow.id)
+})
+
+test('over-budget follow-up explains the full proposed price and retires approval', async () => {
+  const t = await fresh({ ...veg, budget: 500 })
+  const first = await chat(t, 'Order a spicy dosa under ₹300 in 30 minutes, no peanuts')
+  assert.equal(first.kind, 'preview')
+  assert.equal(first.cart.total, 272)
+  const edit = await chat(t, 'make it two')
+  assert.equal(edit.kind, 'budget')
+  assert.match(edit.text, /₹544.*₹244 over.*₹300.*₹272/)
+  assert.deepEqual(edit.cart, first.cart)
+  const next = await chat(t, 'yes', first.preview.confirmation_id)
+  assert.equal(next.kind, 'preview')
+  assert.notEqual(next.preview.confirmation_id, first.preview.confirmation_id)
+  assert.equal((await request('/api/orders', t)).length, 0)
+})
