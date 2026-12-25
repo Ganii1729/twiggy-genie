@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: twiggy-genie
+    runtime: node
+    plan: free
+    buildCommand: node --check scripts/gateway.mjs
+    startCommand: node scripts/gateway.mjs
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
